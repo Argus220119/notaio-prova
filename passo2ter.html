@@ -52,8 +52,9 @@ const SES_URLS = [
   'https://cdn.jsdelivr.net/npm/ses@1.12.0/dist/ses.umd.js',
   'https://unpkg.com/ses@1.12.0/dist/ses.umd.min.js'
 ];
-// Da fissare dopo la prima prova: se non coincide, il notaio non esegue SES.
-const IMPRONTA_SES_ATTESA = null;
+// Impronta di SES 1.12.0 (ses.umd.min.js), fissata il 26/11 dopo la prima prova.
+// Se il file servito non coincide, il notaio non esegue SES.
+const IMPRONTA_SES_ATTESA = '89696836eea82f2680196c50580aceef49d477ec41cf4822a03aaa09a3fa03c1';
 
 // Lingua di prova. Nel disegno è un documento firmato e separato (D7);
 // qui sta nel file solo per comodità. Il notaio la usa in modo generico: non sa niente di RYF.
