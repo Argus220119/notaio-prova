@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notaio · prova 2 · web app nel riquadro chiuso</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 1.5rem auto; padding: 0 1rem; line-height: 1.5; color: #222; }
+  h1 { font-size: 1.35rem; margin-bottom: .2rem; }
+  h2 { font-size: 1.05rem; margin: 1.2rem 0 .4rem; }
+  p.sotto { margin-top: 0; color: #666; }
+  .notaio { border: 2px solid #1f4e79; border-radius: 10px; padding: 1rem; background: #f3f7fb; }
+  .notaio h2 { margin-top: 0; color: #1f4e79; }
+  button { font-size: 1rem; padding: .45rem .9rem; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; margin: .2rem .3rem .2rem 0; }
+  #richiesta { display: none; border: 2px solid #b26a00; background: #fff8e6; border-radius: 8px; padding: .8rem; margin-top: .8rem; }
+  #richiesta pre { white-space: pre-wrap; background: #fff; border: 1px solid #ddd; padding: .5rem; border-radius: 6px; max-height: 8rem; overflow: auto; }
+  iframe { width: 100%; height: 560px; border: 2px dashed #888; border-radius: 10px; background: #fff; }
+  #registro { background: #111; color: #ddd; font-family: ui-monospace, monospace; font-size: .82rem; padding: .8rem; border-radius: 8px; white-space: pre-wrap; min-height: 5rem; }
+  code { font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>Notaio · prova 2</h1>
+<p class="sotto">Il riquadro azzurro è il notaio: tiene la chiave. Il riquadro tratteggiato è la web app: gira chiusa, senza indirizzo né memoria sua, e chiede tutto al notaio.</p>
+
+<div class="notaio">
+  <h2>Notaio</h2>
+  <div id="stato">Caricamento…</div>
+  <div id="pulsanti" style="margin-top:.5rem"></div>
+  <div id="richiesta">
+    <b>La web app chiede:</b>
+    <pre id="richiesta-testo"></pre>
+    <button id="b-consenti">Consenti</button>
+    <button id="b-rifiuta">Rifiuta</button>
+  </div>
+</div>
+
+<h2>Web app (riquadro chiuso)</h2>
+<iframe id="riquadro" sandbox="allow-scripts" referrerpolicy="no-referrer" title="web app"></iframe>
+<p><small>Codice della web app caricato da <code>webapp.html</code>, impronta <code id="impronta-webapp">…</code></small></p>
+
+<h2>Registro del notaio</h2>
+<div id="registro"></div>
+<p><small>Alla fine copia questo registro e anche quello dentro la web app, e mandameli.</small></p>
+
+<script>
+"use strict";
+const enc = new TextEncoder(), dec = new TextDecoder();
+const $ = (id) => document.getElementById(id);
+
+function registra(t, c) {
+  const r = document.createElement("div");
+  r.textContent = "[" + new Date().toLocaleTimeString("it-IT") + "] " + t;
+  if (c === "ok") r.style.color = "#7ee787";
+  if (c === "ko") r.style.color = "#ff7b72";
+  $("registro").appendChild(r);
+}
+const inBase64 = (buf) => { const b = new Uint8Array(buf); let s = ""; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); };
+const daBase64 = (s) => { const x = atob(s), b = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) b[i] = x.charCodeAt(i); return b; };
+const inEsa = (buf) => Array.from(new Uint8Array(buf)).map(x => x.toString(16).padStart(2, "0")).join("");
+async function impronta(buf) { return inEsa(await crypto.subtle.digest("SHA-256", buf)).slice(0, 16); }
+
+// Stessa memoria della prova 1 (stesso dominio): una cassaforte già fatta qui si riusa.
+const MEM = {
+  leggi(k) { try { return localStorage.getItem("notaio-prova:" + k); } catch (e) { return null; } },
+  scrivi(k, v) { try { localStorage.setItem("notaio-prova:" + k, v); } catch (e) { registra("Impossibile salvare: " + e.message, "ko"); } }
+};
+
+async function sale() { return new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode("boxchain/cassaforte/v1"))); }
+async function chiaveDellaSerratura(segreto) {
+  const base = await crypto.subtle.importKey("raw", segreto, "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: enc.encode("boxchain/serratura-prf/v1") },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function toccoConPrf() {
+  const id = MEM.leggi("credId");
+  if (!id) throw new Error("Nessuna passkey su questo dominio.");
+  const a = await navigator.credentials.get({ publicKey: {
+    challenge: crypto.getRandomValues(new Uint8Array(32)),
+    allowCredentials: [{ type: "public-key", id: daBase64(id) }],
+    userVerification: "required", timeout: 120000,
+    extensions: { prf: { eval: { first: await sale() } } } } });
+  const r = a.getClientExtensionResults();
+  return r && r.prf && r.prf.results && r.prf.results.first ? new Uint8Array(r.prf.results.first) : null;
+}
+
+// ---------- La chiave vive solo qui, in memoria, e non si può esportare ----------
+let chiaveScatola = null; // CryptoKey non estraibile
+
+async function creaPasskey() {
+  try {
+    const r = crypto.getRandomValues(new Uint8Array(2));
+    const nome = "scatola-prova2-" + r[0] + "-" + r[1];
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { name: "Notaio prova" },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: nome, displayName: nome },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
+      timeout: 120000, extensions: { prf: { eval: { first: await sale() } } } } });
+    MEM.scrivi("credId", inBase64(cred.rawId));
+    MEM.scrivi("nome", nome);
+    registra("Passkey creata per " + nome + ". PRF: " + JSON.stringify(cred.getClientExtensionResults().prf || "assente"), "ok");
+  } catch (e) { registra("Errore nella creazione: " + e.name + " · " + e.message, "ko"); }
+  aggiorna();
+}
+
+async function chiudiNuovaCassaforte() {
+  try {
+    const segreto = await toccoConPrf();
+    if (!segreto) { registra("La PRF non ha restituito niente.", "ko"); return; }
+    const chiave = crypto.getRandomValues(new Uint8Array(32));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const chiusa = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await chiaveDellaSerratura(segreto), chiave);
+    MEM.scrivi("cassaforte", JSON.stringify({ v: 1, iv: inBase64(iv), dati: inBase64(chiusa) }));
+    MEM.scrivi("impronta", await impronta(chiave));
+    chiave.fill(0);
+    registra("Cassaforte chiusa. Ora premi «Apri la cassaforte».", "ok");
+  } catch (e) { registra("Errore: " + e.name + " · " + e.message, "ko"); }
+  aggiorna();
+}
+
+async function apriCassaforte() {
+  try {
+    const c = MEM.leggi("cassaforte");
+    const segreto = await toccoConPrf();
+    if (!segreto) { registra("La PRF non ha restituito niente.", "ko"); return; }
+    const { iv, dati } = JSON.parse(c);
+    const grezza = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: daBase64(iv) }, await chiaveDellaSerratura(segreto), daBase64(dati)));
+    const imp = await impronta(grezza);
+    // Dalla chiave della scatola si ricava una chiave di servizio per le note della web app.
+    const base = await crypto.subtle.importKey("raw", grezza, "HKDF", false, ["deriveKey"]);
+    grezza.fill(0);
+    chiaveScatola = await crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: enc.encode("boxchain/note-webapp/v1") },
+      base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    registra("Cassaforte aperta (impronta " + imp + (imp === MEM.leggi("impronta") ? ", quella giusta" : ", DIVERSA!") + "). La chiave resta nel notaio e non si può esportare.", "ok");
+  } catch (e) { registra("Errore nell'apertura: " + e.name + " · " + e.message, "ko"); }
+  aggiorna();
+}
+
+function chiudiSessione() { chiaveScatola = null; registra("Sessione chiusa: la chiave è stata dimenticata."); aggiorna(); }
+
+function aggiorna() {
+  const haPasskey = !!MEM.leggi("credId"), haCassa = !!MEM.leggi("cassaforte");
+  let s = "Origine: <code>" + location.origin + "</code><br>";
+  s += "Scatola: " + (MEM.leggi("nome") || "<i>nessuna</i>") + "<br>";
+  s += "Cassaforte: " + (haCassa ? "presente" : "<i>nessuna</i>") + " · Chiave: " + (chiaveScatola ? "<b>aperta in questa sessione</b>" : "chiusa");
+  $("stato").innerHTML = s;
+  const p = $("pulsanti"); p.innerHTML = "";
+  const b = (t, f) => { const x = document.createElement("button"); x.textContent = t; x.onclick = f; p.appendChild(x); };
+  if (!haPasskey) b("Crea passkey", creaPasskey);
+  else if (!haCassa) b("Chiudi una cassaforte nuova", chiudiNuovaCassaforte);
+  else if (!chiaveScatola) b("Apri la cassaforte", apriCassaforte);
+  else b("Chiudi la sessione", chiudiSessione);
+}
+
+// ---------- Finestra del notaio: mostra che cosa chiede la web app ----------
+let rispondiRichiesta = null;
+function chiediConsenso(testo) {
+  return new Promise((res) => {
+    $("richiesta-testo").textContent = testo;
+    $("richiesta").style.display = "block";
+    rispondiRichiesta = (si) => { $("richiesta").style.display = "none"; rispondiRichiesta = null; res(si); };
+  });
+}
+$("b-consenti").onclick = () => rispondiRichiesta && rispondiRichiesta(true);
+$("b-rifiuta").onclick = () => rispondiRichiesta && rispondiRichiesta(false);
+
+// ---------- Il canale con la web app ----------
+const OPERAZIONI = {
+  async salva(dati) {
+    if (typeof dati !== "string" || dati.length > 5000) throw new Error("Nota non valida.");
+    if (!chiaveScatola) throw new Error("Cassaforte chiusa: aprila nel notaio.");
+    if (!(await chiediConsenso("Salvare, cifrata, questa nota:\n\n" + dati))) throw new Error("Rifiutato da te nel notaio.");
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: enc.encode("nota") }, chiaveScatola, enc.encode(dati));
+    MEM.scrivi("nota", JSON.stringify({ iv: inBase64(iv), dati: inBase64(c) }));
+    return "Nota salvata cifrata nella memoria del notaio.";
+  },
+  async carica() {
+    const n = MEM.leggi("nota");
+    if (!n) throw new Error("Nessuna nota salvata.");
+    if (!chiaveScatola) throw new Error("Cassaforte chiusa: aprila nel notaio.");
+    if (!(await chiediConsenso("Leggere la nota salvata e passarla alla web app."))) throw new Error("Rifiutato da te nel notaio.");
+    const { iv, dati } = JSON.parse(n);
+    const t = await crypto.subtle.decrypt({ name: "AES-GCM", iv: daBase64(iv), additionalData: enc.encode("nota") }, chiaveScatola, daBase64(dati));
+    return dec.decode(t);
+  }
+};
+
+window.addEventListener("message", async (ev) => {
+  const riquadro = $("riquadro").contentWindow;
+  if (ev.source !== riquadro) return; // accetta messaggi solo dal riquadro
+  const m = ev.data;
+  if (!m || m.tipo !== "richiesta" || typeof m.id !== "number") return;
+  const op = String(m.op);
+  registra("Richiesta dalla web app: «" + op + "» (origine dichiarata dal browser: " + ev.origin + ")");
+  let risposta;
+  if (!Object.prototype.hasOwnProperty.call(OPERAZIONI, op)) {
+    risposta = { tipo: "risposta", id: m.id, ok: false, errore: "Operazione sconosciuta: il notaio la rifiuta." };
+    registra("Rifiutata: «" + op + "» non è fra le operazioni ammesse.", "ok");
+  } else {
+    try { risposta = { tipo: "risposta", id: m.id, ok: true, dati: await OPERAZIONI[op](m.dati) }; registra("Eseguita: " + op, "ok"); }
+    catch (e) { risposta = { tipo: "risposta", id: m.id, ok: false, errore: e.message }; registra("Non eseguita: " + e.message); }
+  }
+  riquadro.postMessage(risposta, "*"); // il riquadro non ha origine, quindi "*"; lo raggiungiamo per riferimento diretto
+});
+
+// ---------- Avvio: il notaio carica il codice della web app e lo mette nel riquadro ----------
+(async () => {
+  aggiorna();
+  try {
+    const testo = await (await fetch("webapp.html", { cache: "no-store" })).text();
+    $("impronta-webapp").textContent = await impronta(enc.encode(testo));
+    $("riquadro").srcdoc = testo;
+    registra("Web app caricata nel riquadro chiuso.");
+  } catch (e) { registra("Impossibile caricare webapp.html: " + e.message, "ko"); }
+})();
+</script>
+</body>
+</html>

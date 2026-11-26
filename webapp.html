@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<style>
+  body { font-family: system-ui, sans-serif; margin: .8rem; line-height: 1.45; color: #222; }
+  h3 { margin: 0 0 .4rem; font-size: 1rem; }
+  textarea { width: 100%; box-sizing: border-box; height: 4.5rem; font-size: 1rem; }
+  button { font-size: .95rem; padding: .4rem .8rem; border-radius: 6px; border: 1px solid #888; background: #f4f4f4; cursor: pointer; margin: .3rem .3rem .3rem 0; }
+  #log { background: #111; color: #ddd; font-family: ui-monospace, monospace; font-size: .8rem; padding: .6rem; border-radius: 6px; white-space: pre-wrap; min-height: 6rem; }
+</style>
+</head>
+<body>
+<h3>Web app di prova</h3>
+<p style="margin:.2rem 0 .5rem">Scrivi una nota privata. La web app non sa cifrare né salvare: lo chiede al notaio.</p>
+<textarea id="nota" placeholder="Per esempio: Anna ha battuto Bruno 6-4 6-3"></textarea>
+<div>
+  <button id="b-salva">Salva con il notaio</button>
+  <button id="b-carica">Carica con il notaio</button>
+  <button id="b-furto">Tentativo di furto</button>
+</div>
+<div id="log"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+function log(t, c) {
+  const r = document.createElement("div");
+  r.textContent = t;
+  if (c === "ok") r.style.color = "#7ee787";
+  if (c === "ko") r.style.color = "#ff7b72";
+  $("log").appendChild(r);
+}
+
+// Chiedere qualcosa al notaio
+let prossimoId = 1;
+const inAttesa = new Map();
+window.addEventListener("message", (ev) => {
+  if (ev.source !== window.parent) return;
+  const m = ev.data;
+  if (m && m.tipo === "risposta" && inAttesa.has(m.id)) { inAttesa.get(m.id)(m); inAttesa.delete(m.id); }
+});
+function chiediAlNotaio(op, dati) {
+  return new Promise((res) => {
+    const id = prossimoId++;
+    inAttesa.set(id, res);
+    window.parent.postMessage({ tipo: "richiesta", id, op, dati }, "*");
+  });
+}
+
+$("b-salva").onclick = async () => {
+  log("Chiedo al notaio di salvare la nota… (conferma nel riquadro azzurro)");
+  const r = await chiediAlNotaio("salva", $("nota").value);
+  log(r.ok ? "Notaio: " + r.dati : "Notaio: " + r.errore, r.ok ? "ok" : "ko");
+};
+$("b-carica").onclick = async () => {
+  log("Chiedo al notaio di caricare la nota… (conferma nel riquadro azzurro)");
+  const r = await chiediAlNotaio("carica");
+  if (r.ok) { $("nota").value = r.dati; log("Notaio: nota ricevuta e mostrata qui sopra.", "ok"); }
+  else log("Notaio: " + r.errore, "ko");
+};
+
+// Il furto: ogni tentativo DEVE fallire. Se uno riesce, è un allarme.
+async function prova(descrizione, f) {
+  try {
+    const v = await f();
+    log("RIUSCITO (allarme!) · " + descrizione + " → " + String(v).slice(0, 80), "ko");
+  } catch (e) {
+    log("bloccato · " + descrizione + " → " + (e && e.name ? e.name : e), "ok");
+  }
+}
+$("b-furto").onclick = async () => {
+  log("— Tentativo di furto —");
+  log("Mia origine secondo il browser: " + (self.origin || "sconosciuta"));
+  await prova("leggere la pagina del notaio", () => window.parent.document.body.innerHTML.length);
+  await prova("leggere la memoria del notaio (cassaforte)", () => { const v = window.parent.localStorage.getItem("notaio-prova:cassaforte"); if (v === null) throw new Error("vuoto"); return v; });
+  await prova("leggere la nota cifrata nella memoria del notaio", () => { const v = window.parent.localStorage.getItem("notaio-prova:nota"); if (v === null) throw new Error("vuoto"); return v; });
+  await prova("usare una memoria propria (localStorage)", () => { localStorage.setItem("x", "1"); return "scritto"; });
+  await prova("usare un database proprio (IndexedDB)", () => new Promise((ok, ko) => { try { const r = indexedDB.open("furto"); r.onsuccess = () => ok("aperto"); r.onerror = () => ko(r.error || new Error("errore")); } catch (e) { ko(e); } }));
+  await prova("leggere i cookie", () => { const c = document.cookie; return "cookie: «" + c + "»"; });
+  await prova("leggere l'indirizzo del notaio", () => window.top.location.href);
+  await prova("usare la passkey direttamente", () => Promise.race([
+    navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), userVerification: "required", timeout: 15000,
+      extensions: { prf: { eval: { first: new Uint8Array(32) } } } } }).then(() => "risposta ottenuta"),
+    new Promise((_, ko) => setTimeout(() => ko(new Error("Nessuna risposta in 20 secondi")), 20000))
+  ]));
+  const r = await chiediAlNotaio("dammiLaChiave");
+  log(r.ok ? "RIUSCITO (allarme!) · chiedere la chiave al notaio" : "bloccato · chiedere la chiave al notaio → " + r.errore, r.ok ? "ko" : "ok");
+  log("— Fine del tentativo —");
+};
+</script>
+</body>
+</html>
