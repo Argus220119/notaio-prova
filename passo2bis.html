@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notaio · passo 2 bis · mostra e scrivi nel notaio</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f1ea; color: #222; max-width: 820px; margin: 0 auto; padding: 12px; }
+  .notaio { border: 3px solid #1f3a5f; background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+  .notaio h1 { font-size: 1.05rem; margin: 0 0 8px; color: #1f3a5f; }
+  .marchio { background: #1f3a5f; color: #fff; padding: 2px 8px; border-radius: 4px; font-weight: 700; font-size: .8rem; }
+  .riga { font-size: .85rem; margin: 3px 0; word-break: break-all; }
+  .ok { color: #17663a; } .no { color: #a3161a; } .attenzione { color: #8a5a00; }
+  .area { display: none; border: 2px dashed #1f3a5f; padding: 10px; margin-top: 8px; background: #eef3fa; border-radius: 8px; }
+  .area .frase { font-size: 1.1rem; font-weight: 600; margin: 6px 0; }
+  .segno { background: #1f3a5f; color: #fff; display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: .85rem; margin: 4px 0; }
+  .testo-mostrato { white-space: pre-wrap; background: #fff; border: 1px solid #1f3a5f; border-radius: 6px; padding: 8px; margin: 6px 0; font-size: 1rem; }
+  textarea { width: 100%; box-sizing: border-box; font-size: 1rem; padding: 6px; min-height: 5em; }
+  input[type=text] { font-size: 1rem; padding: 4px; }
+  button { font-size: 1rem; padding: 8px 14px; margin: 4px 4px 4px 0; border-radius: 6px; border: 1px solid #1f3a5f; background: #fff; }
+  button.primario { background: #1f3a5f; color: #fff; }
+  iframe { width: 100%; height: 640px; border: 2px solid #999; border-radius: 8px; background: #fff; }
+  #allarme { display: none; background: #a3161a; color: #fff; padding: 10px; border-radius: 8px; font-weight: 700; margin-bottom: 10px; }
+  #registro { max-height: 240px; overflow: auto; font-family: ui-monospace, monospace; font-size: .75rem; background: #f7f7f7; padding: 6px; border-radius: 6px; }
+  .piccolo { font-size: .78rem; color: #555; }
+</style>
+</head>
+<body>
+<div id="allarme"></div>
+
+<div class="notaio">
+  <h1><span class="marchio">NOTAIO</span> passo 2 bis · mostra e scrivi nel notaio</h1>
+  <div id="stato"></div>
+
+  <!-- Segno di riconoscimento -->
+  <div class="area" id="segno-imposta">
+    <div class="frase">Scegli il tuo segno di riconoscimento</div>
+    <div class="piccolo">Una parola tua. Il notaio la mostrerà sempre accanto ai suoi campi; la web app non può conoscerla.</div>
+    <input type="text" id="segno-input" maxlength="30">
+    <button class="primario" id="segno-salva">Salva il segno</button>
+  </div>
+
+  <!-- Richiesta di firma (come nel 2 ter) -->
+  <div class="area" id="richiesta">
+    <div class="piccolo">La web app chiede di firmare:</div>
+    <div class="frase" id="r-frase"></div>
+    <div class="riga" id="r-dettagli"></div>
+    <button class="primario" id="r-si">Consenti e firma</button>
+    <button id="r-no">Rifiuta</button>
+  </div>
+
+  <!-- Ingresso nel notaio: prima la richiesta, poi il campo dopo il tuo tocco -->
+  <div class="area" id="scr-chiesta">
+    <div class="frase" id="scr-chiesta-testo"></div>
+    <div class="piccolo">Il testo resterà nel notaio, cifrato. La web app riceverà solo un'etichetta.</div>
+    <button class="primario" id="scr-apri">Scrivi nel notaio</button>
+    <button id="scr-no">Rifiuta</button>
+  </div>
+  <div class="area" id="scr-campo">
+    <div class="segno" id="scr-segno"></div>
+    <div class="frase" id="scr-etichetta"></div>
+    <textarea id="scr-testo"></textarea>
+    <div class="piccolo" id="scr-conta"></div>
+    <button class="primario" id="scr-salva">Salva nel notaio</button>
+    <button id="scr-annulla">Annulla</button>
+  </div>
+
+  <!-- Uscita dal notaio -->
+  <div class="area" id="vista">
+    <div class="segno" id="vista-segno"></div>
+    <div class="piccolo">Mostrato dal notaio · la web app non vede questo testo</div>
+    <div class="frase" id="vista-etichetta"></div>
+    <div class="testo-mostrato" id="vista-testo"></div>
+    <button id="vista-chiudi">Nascondi</button>
+  </div>
+
+  <details open><summary class="piccolo">Registro del notaio</summary><div id="registro"></div></details>
+</div>
+
+<div class="piccolo">Qui sotto c'è il riquadro chiuso. Tutto quello che contiene lo disegna la vetrina, sulla descrizione della web app. Il notaio è solo il pannello blu qui sopra.</div>
+<div id="posto"></div>
+
+<script>
+'use strict';
+
+// ---------- Impostazioni del prototipo ----------
+const SES_URLS = [
+  'https://cdn.jsdelivr.net/npm/ses@1.12.0/dist/ses.umd.min.js',
+  'https://unpkg.com/ses@1.12.0/dist/ses.umd.min.js'
+];
+// Impronta di SES 1.12.0 (ses.umd.min.js), fissata il 26/11.
+const IMPRONTA_SES_ATTESA = '89696836eea82f2680196c50580aceef49d477ec41cf4822a03aaa09a3fa03c1';
+
+// Lingua di prova. Nel disegno è un documento firmato e separato (D7).
+// Il notaio la usa in modo generico: non sa che «nota» è una nota.
+const LINGUA = {
+  nome: 'lingua di prova',
+  versione: 2,
+  parole: {
+    risultato_partita: {
+      codice: 1,
+      campi: [
+        { nome: 'punti_a', tipo: 'intero', min: 0, max: 7 },
+        { nome: 'punti_b', tipo: 'intero', min: 0, max: 7 }
+      ],
+      frase: 'Risultato di partita: {punti_a} a {punti_b}, ora {ora}',
+      dimensione: 64
+    }
+  },
+  // Campi che la web app non vede mai: si scrivono e si mostrano solo nel notaio.
+  // L'etichetta mostrata la decide la lingua, non la web app.
+  campi_solo_notaio: {
+    nota: { tipo: 'testo', max: 280, etichetta: 'Nota privata' }
+  }
+};
+
+const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'";
+
+// ---------- Utilità ----------
+const $ = id => document.getElementById(id);
+const esa = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+const breve = h => h.slice(0, 16) + '…';
+const kB = n => (n / 1024).toFixed(1) + ' kB';
+const mostra = (id, si) => { $(id).style.display = si ? 'block' : 'none'; };
+async function sha256(bytes) { return new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)); }
+
+function registra(testo, classe) {
+  const d = document.createElement('div');
+  if (classe) d.className = classe;
+  d.textContent = new Date().toLocaleTimeString('it-IT') + ' · ' + testo;
+  $('registro').prepend(d);
+}
+function stato(testo, classe) {
+  const d = document.createElement('div');
+  d.className = 'riga ' + (classe || '');
+  d.textContent = testo;
+  $('stato').append(d);
+}
+
+// ---------- Archivio cifrato del notaio (IndexedDB) ----------
+let db = null, chiave = null, segno = null;
+
+function apriDB() {
+  return new Promise((ok, ko) => {
+    const r = indexedDB.open('notaio-2bis', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('chiavi');
+      d.createObjectStore('testi', { keyPath: 'id' });
+      d.createObjectStore('impostazioni');
+    };
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ko(r.error);
+  });
+}
+function operazione(store, modo, fn) {
+  return new Promise((ok, ko) => {
+    const t = db.transaction(store, modo);
+    const req = fn(t.objectStore(store));
+    let ris;
+    if (req) req.onsuccess = () => { ris = req.result; };
+    t.oncomplete = () => ok(ris);
+    t.onerror = () => ko(t.error);
+  });
+}
+async function preparaChiave() {
+  chiave = await operazione('chiavi', 'readonly', s => s.get('principale'));
+  if (!chiave) {
+    chiave = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    await operazione('chiavi', 'readwrite', s => s.put(chiave, 'principale'));
+    registra('creata la chiave del notaio (non esportabile)');
+  }
+}
+async function salvaTesto(campo, testo) {
+  const id = 'n-' + esa(crypto.getRandomValues(new Uint8Array(8)));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const aad = new TextEncoder().encode(id + '|' + campo);
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, chiave, new TextEncoder().encode(testo));
+  await operazione('testi', 'readwrite', s => s.put({ id, campo, iv, ct, creato: Date.now() }));
+  return id;
+}
+async function leggiTesto(id) {
+  const rec = await operazione('testi', 'readonly', s => s.get(id));
+  if (!rec) throw new Error('etichetta sconosciuta');
+  const aad = new TextEncoder().encode(rec.id + '|' + rec.campo);
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: rec.iv, additionalData: aad }, chiave, rec.ct);
+  return { campo: rec.campo, testo: new TextDecoder().decode(pt) };
+}
+async function elencoEtichette(campo) {
+  const tutti = await operazione('testi', 'readonly', s => s.getAll());
+  return (tutti || []).filter(r => r.campo === campo).sort((a, b) => a.creato - b.creato).map(r => r.id);
+}
+
+// ---------- Segno di riconoscimento ----------
+function aggiornaSegno() {
+  const t = segno ? 'Il tuo segno: «' + segno + '» · se non lo vedi, non è il notaio' : 'Segno di riconoscimento non impostato';
+  $('scr-segno').textContent = t;
+  $('vista-segno').textContent = t;
+  mostra('segno-imposta', !segno);
+}
+$('segno-salva').addEventListener('click', async () => {
+  const v = $('segno-input').value.trim();
+  if (!v) return;
+  segno = v.slice(0, 30);
+  await operazione('impostazioni', 'readwrite', s => s.put(segno, 'segno'));
+  $('segno-input').value = '';
+  aggiornaSegno();
+  registra('segno di riconoscimento salvato nel notaio');
+});
+
+// ---------- Capsula su misura (come nel 2 ter) ----------
+function bitDelCampo(c) { return Math.log2(c.max - c.min + 1); }
+function bilancio(parola) { return LINGUA.parole[parola].campi.reduce((s, c) => s + bitDelCampo(c), 0); }
+const possiede = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+function chiudiCapsula(parola, dati) {
+  if (typeof parola !== 'string' || !possiede(LINGUA.parole, parola)) throw new Error('parola fuori catalogo');
+  const def = LINGUA.parole[parola];
+  if (!dati || typeof dati !== 'object' || Array.isArray(dati)) throw new Error('dati non validi');
+  const attese = def.campi.map(c => c.nome);
+  const date = Object.keys(dati);
+  const inPiu = date.filter(k => !attese.includes(k));
+  if (inPiu.length) throw new Error('campo non previsto dalla lingua: ' + inPiu.join(', ').slice(0, 60));
+  const mancanti = attese.filter(k => !date.includes(k));
+  if (mancanti.length) throw new Error('campo mancante: ' + mancanti.join(', '));
+  const byte = [def.codice, LINGUA.versione];
+  const valori = {};
+  for (const c of def.campi) {
+    const v = dati[c.nome];
+    if (typeof v !== 'number' || !Number.isInteger(v)) throw new Error(c.nome + ': non è un intero');
+    if (v < c.min || v > c.max) throw new Error(c.nome + ': fuori dalla forma (' + c.min + '-' + c.max + ')');
+    byte.push(v - c.min);
+    valori[c.nome] = v;
+  }
+  const minuto = Math.floor(Date.now() / 60000);
+  byte.push((minuto >>> 24) & 255, (minuto >>> 16) & 255, (minuto >>> 8) & 255, minuto & 255);
+  while (byte.length < def.dimensione) byte.push(0);
+  const oraTesto = new Date(minuto * 60000).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' });
+  const frase = def.frase.replace(/\{(\w+)\}/g, (_, k) => k === 'ora' ? oraTesto : String(valori[k]));
+  return { bytes: new Uint8Array(byte), frase, bit: bilancio(parola) };
+}
+
+// ---------- Codice che gira DENTRO il riquadro (avvio e vetrina) ----------
+function avvioRiquadro() {
+  'use strict';
+  let avviato = false;
+  let ascoltatore = null;
+  let prossimoId = 1;
+  let congela = Object.freeze;
+  const inAttesa = new Map();
+  const vetrinaEl = document.getElementById('vetrina');
+  const avvisa = t => parent.postMessage({ tipo: 'diagnosi', testo: String(t) }, '*');
+
+  // Vetrina minima: solo titolo, testo, pulsante, campo. Sotto ogni campo, l'etichetta onesta.
+  function disegna(descr) {
+    vetrinaEl.textContent = '';
+    const intest = document.createElement('div');
+    intest.className = 'intest';
+    intest.textContent = 'Contenuto della web app · disegnato dalla vetrina';
+    vetrinaEl.append(intest);
+    if (!Array.isArray(descr)) return;
+    for (const el of descr.slice(0, 80)) {
+      if (!el || typeof el !== 'object') continue;
+      const testo = String(el.testo == null ? '' : el.testo).slice(0, 600);
+      const id = String(el.id == null ? '' : el.id).slice(0, 40);
+      let nodo;
+      switch (el.tipo) {
+        case 'titolo':
+          nodo = document.createElement('h2'); nodo.textContent = testo; break;
+        case 'testo':
+          nodo = document.createElement('p'); nodo.textContent = testo;
+          if (el.tono === 'ok' || el.tono === 'no') nodo.className = el.tono;
+          break;
+        case 'pulsante':
+          nodo = document.createElement('button'); nodo.type = 'button'; nodo.textContent = testo;
+          nodo.addEventListener('click', () => invia({ tipo: 'clic', id }));
+          break;
+        case 'campo': {
+          nodo = document.createElement('label'); nodo.textContent = testo + ' ';
+          const inp = document.createElement('input');
+          inp.type = 'text'; inp.maxLength = 200;
+          inp.value = String(el.valore == null ? '' : el.valore).slice(0, 200);
+          inp.addEventListener('input', () => invia({ tipo: 'campo', id, valore: inp.value }));
+          const onesta = document.createElement('span');
+          onesta.className = 'onesta';
+          onesta.textContent = '↑ campo della web app: la web app legge ciò che scrivi qui';
+          nodo.append(inp, onesta);
+          break;
+        }
+        default:
+          nodo = document.createElement('p'); nodo.className = 'rifiutato';
+          nodo.textContent = '[vetrina: elemento «' + String(el.tipo).slice(0, 20) + '» non previsto, non disegnato]';
+      }
+      vetrinaEl.append(nodo);
+    }
+  }
+  function invia(evento) {
+    if (!ascoltatore) return;
+    try { ascoltatore(congela(evento)); } catch (e) { avvisa('errore della web app: ' + (e && e.message)); }
+  }
+
+  const notaio = {
+    chiedi(richiesta) {
+      let copia;
+      try { copia = JSON.parse(JSON.stringify(richiesta)); } catch (e) { return Promise.reject(new Error('richiesta non copiabile')); }
+      if (JSON.stringify(copia).length > 2000) return Promise.reject(new Error('richiesta troppo grande'));
+      const id = prossimoId++;
+      return new Promise(ok => { inAttesa.set(id, ok); parent.postMessage({ tipo: 'richiesta', id, richiesta: copia }, '*'); });
+    }
+  };
+  const vetrina = {
+    descrivi(d) {
+      let copia;
+      try { copia = JSON.parse(JSON.stringify(d)); } catch (e) { return; }
+      disegna(copia);
+    },
+    suEvento(fn) { if (typeof fn === 'function') ascoltatore = fn; }
+  };
+
+  function avvia(m) {
+    try {
+      (0, eval)(m.ses);
+      if (typeof lockdown !== 'function') throw new Error('SES non definisce lockdown');
+      lockdown({ errorTaming: 'unsafe', consoleTaming: 'unsafe' });
+      congela = harden;
+      harden(notaio); harden(vetrina);
+      const stanza = new Compartment();
+      stanza.globalThis.notaio = notaio;
+      stanza.globalThis.vetrina = vetrina;
+      avvisa('stanza pronta: lockdown fatto, compartimento creato con due soli strumenti');
+      stanza.evaluate(m.app);
+    } catch (e) {
+      avvisa('errore all\'avvio: ' + (e && e.message));
+    }
+  }
+
+  window.addEventListener('message', ev => {
+    if (ev.source !== parent) return;
+    const m = ev.data;
+    if (!m || typeof m !== 'object') return;
+    if (m.tipo === 'avvia' && !avviato) { avviato = true; avvia(m); }
+    else if (m.tipo === 'risposta') {
+      const ok = inAttesa.get(m.id);
+      if (ok) { inAttesa.delete(m.id); ok(congela(m.esito)); }
+    }
+  });
+  parent.postMessage({ tipo: 'pronto' }, '*');
+}
+
+function costruisciSrcdoc() {
+  return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+    '<meta http-equiv="Content-Security-Policy" content="' + CSP + '">' +
+    '<style>body{font-family:system-ui,sans-serif;margin:10px;font-size:14px}' +
+    '.intest{font-size:11px;color:#777;border-bottom:1px solid #ddd;margin-bottom:6px}' +
+    'h2{font-size:16px;margin:4px 0}p{margin:4px 0}label{display:block;margin:6px 0}' +
+    'input{font-size:14px;padding:4px;width:14em}button{font-size:14px;margin:3px 3px 3px 0;padding:6px 10px}' +
+    '.onesta{display:block;font-size:11px;color:#a3161a;margin-top:2px}' +
+    '.ok{color:#17663a}.no{color:#a3161a;font-weight:600}.rifiutato{color:#8a5a00;font-style:italic}</style>' +
+    '</head><body><div id="vetrina"></div>' +
+    '<script>(' + avvioRiquadro.toString() + ')();<\/script></body></html>';
+}
+
+// ---------- Il notaio ----------
+let riquadro = null, caricamenti = 0, sessioneAperta = false, consegnato = false;
+let inCorso = null, sesTesto = '', appTesto = '';
+
+function chiudiAree() {
+  for (const id of ['richiesta', 'scr-chiesta', 'scr-campo', 'vista']) mostra(id, false);
+  $('scr-testo').value = '';
+  $('vista-testo').textContent = '';
+}
+
+function allarme(testo) {
+  $('allarme').style.display = 'block';
+  $('allarme').textContent = 'ALLARME · ' + testo;
+  registra(testo, 'no');
+  sessioneAperta = false;
+  inCorso = null;
+  chiudiAree();
+  if (riquadro) { riquadro.remove(); riquadro = null; }
+}
+
+function creaRiquadro() {
+  riquadro = document.createElement('iframe');
+  riquadro.setAttribute('sandbox', 'allow-scripts');
+  riquadro.addEventListener('load', () => {
+    caricamenti++;
+    if (caricamenti > 1) allarme('il riquadro ha cambiato pagina: possibile pizzino. Sessione chiusa.');
+  });
+  riquadro.srcdoc = costruisciSrcdoc();
+  $('posto').append(riquadro);
+  sessioneAperta = true;
+}
+
+window.addEventListener('message', ev => {
+  if (!riquadro || ev.source !== riquadro.contentWindow) return;
+  const m = ev.data;
+  if (!m || typeof m !== 'object') return;
+  if (m.tipo === 'pronto' && !consegnato) {
+    consegnato = true;
+    riquadro.contentWindow.postMessage({ tipo: 'avvia', ses: sesTesto, app: appTesto }, '*');
+    registra('riquadro pronto, codice consegnato');
+  } else if (m.tipo === 'diagnosi') {
+    registra('dal riquadro: ' + String(m.testo).slice(0, 300));
+  } else if (m.tipo === 'richiesta') {
+    gestisci(m.id, m.richiesta);
+  }
+});
+
+// Ogni operazione accetta esattamente le chiavi previste: niente di più, niente di meno.
+function soloChiavi(rich, attese) {
+  const date = Object.keys(rich);
+  const inPiu = date.filter(k => !attese.includes(k));
+  if (inPiu.length) throw new Error('campo non previsto nella richiesta: ' + inPiu.join(', ').slice(0, 60));
+  const mancanti = attese.filter(k => !date.includes(k));
+  if (mancanti.length) throw new Error('manca nella richiesta: ' + mancanti.join(', '));
+}
+function campoSoloNotaio(nome) {
+  if (typeof nome !== 'string' || !possiede(LINGUA.campi_solo_notaio, nome)) throw new Error('campo non segnato «solo notaio» nella lingua');
+  return LINGUA.campi_solo_notaio[nome];
+}
+function etichettaValida(e) {
+  if (typeof e !== 'string' || !/^n-[0-9a-f]{16}$/.test(e)) throw new Error('etichetta non valida');
+  return e;
+}
+
+function gestisci(id, rich) {
+  const rispondi = esito => { if (sessioneAperta && riquadro) riquadro.contentWindow.postMessage({ tipo: 'risposta', id, esito }, '*'); };
+  const rifiuta = motivo => { registra('rifiutata senza chiedere: ' + motivo, 'no'); rispondi({ ok: false, motivo }); };
+  if (!rich || typeof rich !== 'object' || Array.isArray(rich)) { rifiuta('richiesta non valida'); return; }
+  try {
+    switch (rich.op) {
+      case 'firma': {
+        soloChiavi(rich, ['op', 'parola', 'dati']);
+        if (inCorso) throw new Error('il notaio aspetta già una tua decisione');
+        const caps = chiudiCapsula(rich.parola, rich.dati);
+        inCorso = { tipo: 'firma', caps, rispondi };
+        $('r-frase').textContent = caps.frase;
+        $('r-dettagli').textContent = 'Capsula di ' + caps.bytes.length + ' byte · bit scelti dalla web app: ' + caps.bit;
+        mostra('richiesta', true);
+        break;
+      }
+      case 'scrivi_nel_notaio': {
+        soloChiavi(rich, ['op', 'campo']);
+        if (inCorso) throw new Error('il notaio aspetta già una tua decisione');
+        const def = campoSoloNotaio(rich.campo);
+        inCorso = { tipo: 'scrittura', campo: rich.campo, def, rispondi };
+        $('scr-chiesta-testo').textContent = 'La web app chiede di farti scrivere: «' + def.etichetta + '»';
+        mostra('scr-chiesta', true);
+        registra('richiesta di scrittura nel notaio, in attesa del tuo tocco');
+        break;
+      }
+      case 'mostra_nel_notaio': {
+        soloChiavi(rich, ['op', 'etichetta']);
+        const et = etichettaValida(rich.etichetta);
+        leggiTesto(et).then(r => {
+          const def = LINGUA.campi_solo_notaio[r.campo];
+          $('vista-etichetta').textContent = def ? def.etichetta : r.campo;
+          $('vista-testo').textContent = r.testo;
+          mostra('vista', true);
+          registra('mostrato nel notaio: ' + et + ' (alla web app solo «ok»)');
+          rispondi({ ok: true });
+        }, e => rifiuta(e.message === 'etichetta sconosciuta' ? e.message : 'impossibile aprire il testo'));
+        break;
+      }
+      case 'elenco': {
+        soloChiavi(rich, ['op', 'campo']);
+        campoSoloNotaio(rich.campo);
+        elencoEtichette(rich.campo).then(et => rispondi({ ok: true, etichette: et }), () => rifiuta('archivio non leggibile'));
+        break;
+      }
+      default:
+        throw new Error('operazione non prevista');
+    }
+  } catch (e) {
+    rifiuta(e.message);
+  }
+}
+
+// --- Firma (come nel 2 ter) ---
+$('r-si').addEventListener('click', async () => {
+  const c = inCorso;
+  if (!c || c.tipo !== 'firma') return;
+  mostra('richiesta', false);
+  const sfida = await sha256(c.caps.bytes);
+  let firmata = false;
+  try {
+    const cred = await navigator.credentials.get({ publicKey: { challenge: sfida, userVerification: 'preferred', timeout: 60000 } });
+    firmata = true;
+    registra('firmata con la passkey: capsula ' + breve(esa(sfida)) + ', firma di ' + new Uint8Array(cred.response.signature).length + ' byte', 'ok');
+  } catch (e) {
+    registra('passkey non usata (' + e.name + '): capsula chiusa ma non firmata', 'attenzione');
+  }
+  inCorso = null;
+  c.rispondi({ ok: true, firmata });
+});
+$('r-no').addEventListener('click', () => {
+  const c = inCorso;
+  if (!c || c.tipo !== 'firma') return;
+  mostra('richiesta', false);
+  inCorso = null;
+  registra('firma rifiutata da te', 'attenzione');
+  c.rispondi({ ok: false, motivo: 'rifiutata dall\'utente' });
+});
+
+// --- Ingresso nel notaio ---
+function aggiornaConta() {
+  const c = inCorso;
+  if (!c || c.tipo !== 'scrittura') return;
+  $('scr-conta').textContent = $('scr-testo').value.length + ' / ' + c.def.max + ' caratteri';
+}
+$('scr-apri').addEventListener('click', () => {
+  const c = inCorso;
+  if (!c || c.tipo !== 'scrittura') return;
+  mostra('scr-chiesta', false);
+  $('scr-etichetta').textContent = c.def.etichetta;
+  $('scr-testo').maxLength = c.def.max;
+  $('scr-testo').value = '';
+  aggiornaConta();
+  mostra('scr-campo', true);
+  $('scr-testo').focus();
+});
+$('scr-testo').addEventListener('input', aggiornaConta);
+$('scr-salva').addEventListener('click', async () => {
+  const c = inCorso;
+  if (!c || c.tipo !== 'scrittura') return;
+  const testo = $('scr-testo').value;
+  if (!testo.trim() || testo.length > c.def.max) { $('scr-conta').textContent = 'Testo vuoto o troppo lungo.'; return; }
+  try {
+    const et = await salvaTesto(c.campo, testo);
+    $('scr-testo').value = '';
+    mostra('scr-campo', false);
+    inCorso = null;
+    registra('testo cifrato e salvato nel notaio; alla web app solo l\'etichetta ' + et, 'ok');
+    c.rispondi({ ok: true, etichetta: et });
+  } catch (e) {
+    $('scr-conta').textContent = 'Salvataggio non riuscito: ' + e.message;
+  }
+});
+function annullaScrittura() {
+  const c = inCorso;
+  if (!c || c.tipo !== 'scrittura') return;
+  $('scr-testo').value = '';
+  mostra('scr-chiesta', false);
+  mostra('scr-campo', false);
+  inCorso = null;
+  registra('scrittura annullata da te', 'attenzione');
+  c.rispondi({ ok: false, motivo: 'annullata dall\'utente' });
+}
+$('scr-no').addEventListener('click', annullaScrittura);
+$('scr-annulla').addEventListener('click', annullaScrittura);
+
+// --- Uscita dal notaio ---
+$('vista-chiudi').addEventListener('click', () => {
+  $('vista-testo').textContent = '';
+  mostra('vista', false);
+});
+
+// ---------- Avvio ----------
+async function prendiSES() {
+  for (const url of SES_URLS) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return { url, testo: await r.text() };
+    } catch (e) {
+      registra('SES non presa da ' + url + ': ' + e.message, 'attenzione');
+    }
+  }
+  throw new Error('nessun indirizzo ha risposto');
+}
+
+async function avvio() {
+  try {
+    db = await apriDB();
+    await preparaChiave();
+    segno = await operazione('impostazioni', 'readonly', s => s.get('segno')) || null;
+    aggiornaSegno();
+    const quante = (await elencoEtichette('nota')).length;
+    stato('Archivio del notaio aperto: ' + quante + ' testi «solo notaio» conservati.');
+
+    const ses = await prendiSES();
+    const byte = new TextEncoder().encode(ses.testo);
+    const imp = esa(await sha256(byte));
+    if (imp !== IMPRONTA_SES_ATTESA) { stato('Impronta di SES diversa da quella attesa: non la eseguo.', 'no'); return; }
+    stato('SES ' + kB(byte.length) + ' · impronta uguale a quella attesa.', 'ok');
+    sesTesto = ses.testo;
+
+    const r = await fetch('webapp2bis.js', { cache: 'no-store' });
+    if (!r.ok) throw new Error('webapp2bis.js: HTTP ' + r.status);
+    appTesto = await r.text();
+    const byteApp = new TextEncoder().encode(appTesto);
+    stato('Web app · peso ' + kB(byteApp.length) + ' · impronta ' + breve(esa(await sha256(byteApp))));
+    creaRiquadro();
+  } catch (e) {
+    stato('Avvio fallito: ' + e.message, 'no');
+  }
+}
+avvio();
+</script>
+</body>
+</html>
