@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notaio minimo · prova 1</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: #222; }
+  h1 { font-size: 1.4rem; margin-bottom: .2rem; }
+  p.sotto { margin-top: 0; color: #666; }
+  .passo { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  .passo h2 { font-size: 1.05rem; margin: 0 0 .4rem; }
+  button { font-size: 1rem; padding: .5rem 1rem; border-radius: 6px; border: 1px solid #888; background: #f4f4f4; cursor: pointer; }
+  button:hover { background: #e8e8e8; }
+  #stato { background: #f7f7f7; border-radius: 8px; padding: .8rem 1rem; }
+  #registro { background: #111; color: #ddd; font-family: ui-monospace, monospace; font-size: .85rem; padding: 1rem; border-radius: 8px; white-space: pre-wrap; min-height: 6rem; }
+  .ok { color: #1a7f37; font-weight: 600; }
+  .ko { color: #c62828; font-weight: 600; }
+  small { color: #666; }
+</style>
+</head>
+<body>
+<h1>Notaio minimo · prova 1</h1>
+<p class="sotto">Passkey, PRF, cassaforte chiusa e riaperta. Solo in locale, solo per prova.</p>
+
+<div id="stato">Caricamento…</div>
+
+<div class="passo">
+  <h2>1 · Crea la passkey</h2>
+  <p>Tira a sorte il nome della scatola, crea la passkey e chiede se la PRF è attiva.</p>
+  <button id="b-crea">Crea passkey</button>
+</div>
+
+<div class="passo">
+  <h2>2 · Chiudi la cassaforte</h2>
+  <p>Chiede il segreto PRF con un tocco sulla passkey, tira a sorte una chiave di cifratura e la chiude. Nel browser resta solo la cassaforte chiusa, più l'impronta della chiave che serve al controllo finale.</p>
+  <button id="b-chiudi">Chiudi la cassaforte</button>
+</div>
+
+<div class="passo">
+  <h2>3 · Ricarica la pagina, poi riapri</h2>
+  <p>Ricarica la pagina (F5), poi riapri la cassaforte. Se la chiave uscita ha la stessa impronta di quella chiusa, la prova è riuscita.</p>
+  <button id="b-apri">Riapri la cassaforte</button>
+</div>
+
+<div class="passo">
+  <h2>Azzera</h2>
+  <p>Cancella quello che la pagina ha salvato nel browser. La passkey resta nel gestore delle password (per esempio quello di Google): si toglie da lì.</p>
+  <button id="b-azzera">Azzera la prova</button>
+</div>
+
+<h2 style="font-size:1.05rem">Registro</h2>
+<div id="registro"></div>
+<p><small>Quando hai finito, copia il registro e mandamelo.</small></p>
+
+<script>
+"use strict";
+
+// ---------- Utilità ----------
+const enc = new TextEncoder();
+const $ = (id) => document.getElementById(id);
+
+function registra(testo, classe) {
+  const ora = new Date().toLocaleTimeString("it-IT");
+  const riga = document.createElement("div");
+  riga.textContent = "[" + ora + "] " + testo;
+  if (classe === "ok") riga.style.color = "#7ee787";
+  if (classe === "ko") riga.style.color = "#ff7b72";
+  $("registro").appendChild(riga);
+}
+
+function inBase64(buf) {
+  const b = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+  return btoa(s);
+}
+function daBase64(s) {
+  const bin = atob(s);
+  const b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  return b;
+}
+function inEsa(buf) {
+  return Array.from(new Uint8Array(buf)).map(x => x.toString(16).padStart(2, "0")).join("");
+}
+async function impronta(buf) {
+  const h = await crypto.subtle.digest("SHA-256", buf);
+  return inEsa(h).slice(0, 16); // basta per il confronto a occhio
+}
+
+// Memoria della prova: per ora localStorage, che basta per questo passo.
+const MEM = {
+  leggi(k) { try { return localStorage.getItem("notaio-prova:" + k); } catch (e) { return null; } },
+  scrivi(k, v) { try { localStorage.setItem("notaio-prova:" + k, v); } catch (e) { registra("Impossibile salvare nel browser: " + e.message, "ko"); } },
+  azzera() { try { Object.keys(localStorage).filter(k => k.startsWith("notaio-prova:")).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+};
+
+// Sale fisso della PRF: lo stesso a ogni apertura, altrimenti il segreto cambierebbe.
+async function sale() {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode("boxchain/cassaforte/v1")));
+}
+
+// Dal segreto PRF ricava la chiave che chiude la cassaforte (HKDF → AES-GCM 256).
+async function chiaveDellaSerratura(segretoPrf) {
+  const base = await crypto.subtle.importKey("raw", segretoPrf, "HKDF", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: enc.encode("boxchain/serratura-prf/v1") },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+// Un tocco sulla passkey che restituisce il segreto PRF (oppure null se la PRF non risponde).
+async function toccoConPrf() {
+  const idB64 = MEM.leggi("credId");
+  if (!idB64) throw new Error("Nessuna passkey: fai prima il passo 1.");
+  const asserzione = await navigator.credentials.get({
+    publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials: [{ type: "public-key", id: daBase64(idB64) }],
+      userVerification: "required",
+      timeout: 120000,
+      extensions: { prf: { eval: { first: await sale() } } }
+    }
+  });
+  const est = asserzione.getClientExtensionResults();
+  registra("Risposta dell'estensione al tocco: " + JSON.stringify(riassumiPrf(est)));
+  const r = est && est.prf && est.prf.results && est.prf.results.first;
+  return r ? new Uint8Array(r) : null;
+}
+
+function riassumiPrf(est) {
+  if (!est || !est.prf) return { prf: "assente" };
+  const out = {};
+  if ("enabled" in est.prf) out.enabled = est.prf.enabled;
+  if (est.prf.results && est.prf.results.first) out.risultato = est.prf.results.first.byteLength + " byte";
+  return out;
+}
+
+// Nome della scatola tirato a sorte (per la prova bastano due parole e un numero).
+function nomeACaso() {
+  const a = ["rossa","lenta","alta","chiara","ferma","viva","calma","prima"];
+  const b = ["volpe","quercia","onda","pietra","lanterna","rondine","vela","torre"];
+  const r = crypto.getRandomValues(new Uint8Array(3));
+  return "scatola-" + b[r[0] % 8] + "-" + a[r[1] % 8] + "-" + (r[2] % 100);
+}
+
+// ---------- Stato ----------
+function mostraStato() {
+  const nome = MEM.leggi("nome");
+  const cassaforte = MEM.leggi("cassaforte");
+  const prf = MEM.leggi("prfCreazione");
+  let h = "";
+  h += "<div>Browser: <code>" + navigator.userAgent.replace(/</g, "") + "</code></div>";
+  h += "<div>Indirizzo: <code>" + location.origin + "</code> " + (window.isSecureContext ? '<span class="ok">contesto sicuro</span>' : '<span class="ko">contesto NON sicuro: le passkey non funzioneranno</span>') + "</div>";
+  h += "<div>Scatola: " + (nome ? "<b>" + nome + "</b>" : "<i>nessuna</i>") + (prf ? " · PRF alla creazione: " + prf : "") + "</div>";
+  h += "<div>Cassaforte nel browser: " + (cassaforte ? "<b>chiusa e salvata</b> (impronta della chiave " + MEM.leggi("impronta") + ")" : "<i>nessuna</i>") + "</div>";
+  $("stato").innerHTML = h;
+}
+
+// ---------- Passo 1 ----------
+async function crea() {
+  try {
+    if (!window.PublicKeyCredential) throw new Error("Questo browser non supporta le passkey.");
+    const nome = nomeACaso();
+    registra("Creo la passkey per " + nome + "…");
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        rp: { name: "Notaio prova" },              // il dominio è quello della pagina (localhost)
+        user: { id: crypto.getRandomValues(new Uint8Array(16)), name: nome, displayName: nome },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+        authenticatorSelection: { residentKey: "required", userVerification: "required" },
+        hints: ["client-device"],
+        timeout: 120000,
+        extensions: { prf: { eval: { first: await sale() } } }
+      }
+    });
+    const est = cred.getClientExtensionResults();
+    const riassunto = riassumiPrf(est);
+    registra("Passkey creata. Estensione PRF alla creazione: " + JSON.stringify(riassunto));
+    let attach = "";
+    try { attach = cred.authenticatorAttachment || ""; } catch (e) {}
+    if (attach) registra("Dove sta la passkey: " + (attach === "platform" ? "su questo dispositivo" : "su un dispositivo esterno (telefono o chiavetta)"));
+
+    MEM.scrivi("credId", inBase64(cred.rawId));
+    MEM.scrivi("nome", nome);
+    MEM.scrivi("prfCreazione", riassunto.enabled === true ? "dichiarata attiva" : riassunto.enabled === false ? "dichiarata NON attiva" : "non dichiarata");
+
+    if (riassunto.enabled === true) registra("La PRF è dichiarata attiva. Il passo 2 controllerà se risponde davvero.", "ok");
+    else if (riassunto.enabled === false) registra("La PRF è dichiarata NON attiva su questa passkey.", "ko");
+    else registra("Il browser non dice niente sulla PRF. Il passo 2 lo chiarirà.");
+  } catch (e) {
+    registra("Errore nella creazione: " + e.name + " · " + e.message, "ko");
+  }
+  mostraStato();
+}
+
+// ---------- Passo 2 ----------
+async function chiudi() {
+  try {
+    registra("Tocco sulla passkey per avere il segreto PRF…");
+    const segreto = await toccoConPrf();
+    if (!segreto) { registra("La PRF NON ha restituito niente: su questa combinazione la serratura PRF non funziona.", "ko"); return; }
+    registra("Segreto PRF ricevuto (" + segreto.length + " byte). La PRF risponde davvero.", "ok");
+    MEM.scrivi("improntaPrf", await impronta(segreto));
+
+    // La chiave di cifratura della scatola: tirata a sorte una volta.
+    const chiave = crypto.getRandomValues(new Uint8Array(32));
+    const imp = await impronta(chiave);
+
+    const serratura = await chiaveDellaSerratura(segreto);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const chiusa = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, serratura, chiave);
+
+    MEM.scrivi("cassaforte", JSON.stringify({ v: 1, iv: inBase64(iv), dati: inBase64(chiusa) }));
+    MEM.scrivi("impronta", imp);
+    chiave.fill(0); // la chiave in chiaro non resta in memoria
+    registra("Cassaforte chiusa e salvata. Impronta della chiave: " + imp, "ok");
+    registra("Ora ricarica la pagina (F5) e premi «Riapri la cassaforte».");
+  } catch (e) {
+    registra("Errore nella chiusura: " + e.name + " · " + e.message, "ko");
+  }
+  mostraStato();
+}
+
+// ---------- Passo 3 ----------
+async function apri() {
+  try {
+    const c = MEM.leggi("cassaforte");
+    if (!c) throw new Error("Nessuna cassaforte: fai prima il passo 2.");
+    registra("Tocco sulla passkey per riaprire…");
+    const segreto = await toccoConPrf();
+    if (!segreto) { registra("La PRF NON ha restituito niente alla riapertura.", "ko"); return; }
+    const impPrf = await impronta(segreto);
+    registra("Segreto PRF ricevuto. " + (impPrf === MEM.leggi("improntaPrf") ? "È lo stesso della chiusura." : "È DIVERSO da quello della chiusura."), impPrf === MEM.leggi("improntaPrf") ? "ok" : "ko");
+
+    const { iv, dati } = JSON.parse(c);
+    const serratura = await chiaveDellaSerratura(segreto);
+    let chiave;
+    try {
+      chiave = new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: daBase64(iv) }, serratura, daBase64(dati)));
+    } catch (e) {
+      registra("La cassaforte non si apre con questo segreto.", "ko");
+      return;
+    }
+    const imp = await impronta(chiave);
+    chiave.fill(0);
+    if (imp === MEM.leggi("impronta")) registra("RIUSCITA: la chiave uscita ha la stessa impronta di quella chiusa (" + imp + ").", "ok");
+    else registra("La chiave uscita ha un'impronta diversa: " + imp, "ko");
+  } catch (e) {
+    registra("Errore nella riapertura: " + e.name + " · " + e.message, "ko");
+  }
+  mostraStato();
+}
+
+function azzera() {
+  MEM.azzera();
+  registra("Prova azzerata. Ricorda di togliere la passkey dal gestore delle password se non ti serve più.");
+  mostraStato();
+}
+
+$("b-crea").onclick = crea;
+$("b-chiudi").onclick = chiudi;
+$("b-apri").onclick = apri;
+$("b-azzera").onclick = azzera;
+mostraStato();
+registra("Pagina pronta.");
+</script>
+</body>
+</html>
