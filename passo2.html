@@ -212,8 +212,19 @@ window.addEventListener("message", async (ev) => {
   try {
     const testo = await (await fetch("webapp.html", { cache: "no-store" })).text();
     $("impronta-webapp").textContent = await impronta(enc.encode(testo));
-    $("riquadro").srcdoc = testo;
-    registra("Web app caricata nel riquadro chiuso.");
+    // Divieto di rete: il notaio mette davanti al codice della web app una regola
+    // che vieta ogni collegamento verso l'esterno. La web app non può allentarla.
+    const senzaDivieto = new URLSearchParams(location.search).has("senza-divieto");
+    const regola = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:">';
+    const codice = senzaDivieto ? testo : (testo.includes("<head>") ? testo.replace("<head>", "<head>" + regola) : regola + testo);
+    // Il notaio sorveglia il riquadro: se cambia pagina da solo, è un allarme.
+    let caricamenti = 0;
+    $("riquadro").addEventListener("load", () => {
+      caricamenti++;
+      if (caricamenti > 1) registra("ALLARME: il riquadro ha cambiato pagina da solo. Possibile fuga di dati. Ricarica per ripristinare la web app.", "ko");
+    });
+    $("riquadro").srcdoc = codice;
+    registra("Web app caricata nel riquadro chiuso, " + (senzaDivieto ? "SENZA divieto di rete (prova di confronto)." : "con divieto di rete."));
   } catch (e) { registra("Impossibile caricare webapp.html: " + e.message, "ko"); }
 })();
 </script>
