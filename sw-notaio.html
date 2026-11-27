@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tessel · prova del service worker</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 12px; background: #f4f4f4; color: #222; font-size: 16px; }
+  .testata { padding: 14px; border-radius: 10px; color: #fff; font-weight: 700; font-size: 20px; margin-bottom: 12px; }
+  .testata small { display: block; font-weight: 400; font-size: 14px; margin-top: 4px; }
+  .scheda { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  button { display: block; width: 100%; padding: 12px; margin: 6px 0; font-size: 16px; border-radius: 8px; border: 1px solid #888; background: #fafafa; }
+  button.primo { background: #1b5e20; color: #fff; border: none; }
+  button.pericolo { background: #fff; color: #b71c1c; border-color: #b71c1c; }
+  .riga { margin: 4px 0; word-break: break-all; }
+  .etichetta { color: #666; }
+  .ok { color: #1b5e20; font-weight: 600; }
+  .ko { color: #b71c1c; font-weight: 600; }
+  #allarme { display: none; background: #b71c1c; color: #fff; padding: 14px; border-radius: 10px; margin-bottom: 12px; font-weight: 700; }
+  #diario div { border-bottom: 1px solid #eee; padding: 4px 0; font-size: 14px; word-break: break-all; }
+  #diario .rosso { color: #b71c1c; font-weight: 600; }
+  code { font-size: 13px; }
+</style>
+</head>
+<body>
+
+<div class="testata" style="background:#1b5e20">NOTAIO · versione buona<small>Se vedi questa pagina verde, il guardiano ti sta servendo la copia giusta.</small></div>
+
+<div id="allarme"></div>
+
+<div class="scheda">
+  <h2>Stato</h2>
+  <div class="riga"><span class="etichetta">Guardiano che controlla questa pagina: </span><span id="s-guardiano">…</span></div>
+  <div class="riga"><span class="etichetta">Da dove è arrivata questa pagina: </span><span id="s-fonte">…</span></div>
+  <div class="riga"><span class="etichetta">Impronta del notaio fissata: </span><code id="s-fissata">…</code></div>
+  <div class="riga"><span class="etichetta">Impronta del notaio sul server: </span><code id="s-server">…</code></div>
+  <div class="riga"><span class="etichetta">Ultimo controllo del server: </span><span id="s-controllo">…</span></div>
+  <div class="riga"><span class="etichetta">Impronta del guardiano alla prima installazione: </span><code id="s-guard-rif">…</code></div>
+</div>
+
+<div class="scheda">
+  <h2>Comandi</h2>
+  <button class="primo" id="b-installa">Installa il guardiano</button>
+  <button id="b-controlla">Controlla il server adesso</button>
+  <button id="b-aggiorna">Chiedi al browser se c'è un guardiano nuovo</button>
+  <button id="b-impronta-guard">Impronta del guardiano sul server</button>
+  <button class="pericolo" id="b-cancella">Cancella tutto e ricomincia</button>
+</div>
+
+<div class="scheda">
+  <h2>Allarmi del guardiano</h2>
+  <div id="allarmi">nessuno</div>
+</div>
+
+<div class="scheda">
+  <h2>Diario degli eventi (resta anche dopo la chiusura)</h2>
+  <div id="diario"></div>
+</div>
+
+<script>
+const PAGINA_VERSIONE = 'notaio-BUONO';
+const SW_URL = 'sw-guardiano.js';
+const SW_AMBITO = './sw-';              // il guardiano controlla solo i file che iniziano con «sw-»
+const CHIAVE_DIARIO = 'prova-sw-diario';
+const CHIAVE_INSTALLATO = 'prova-sw-installato';
+const CHIAVE_GUARD_RIF = 'prova-sw-impronta-guardiano';
+
+const $ = id => document.getElementById(id);
+const ora = iso => new Date(iso || Date.now()).toLocaleString('it-IT');
+const corta = h => h ? h.slice(0, 16) + '…' : '—';
+
+function leggi(k, def) { try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } }
+function scrivi(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+function annota(testo, rosso) {
+  const d = leggi(CHIAVE_DIARIO, []);
+  d.push({ quando: new Date().toISOString(), testo, rosso: !!rosso, pagina: PAGINA_VERSIONE });
+  while (d.length > 200) d.shift();
+  scrivi(CHIAVE_DIARIO, d);
+  disegnaDiario();
+}
+
+function disegnaDiario() {
+  const d = leggi(CHIAVE_DIARIO, []);
+  const box = $('diario');
+  box.innerHTML = '';
+  if (!d.length) { box.textContent = 'vuoto'; return; }
+  for (const v of d.slice().reverse()) {
+    const r = document.createElement('div');
+    if (v.rosso) r.className = 'rosso';
+    r.textContent = ora(v.quando) + ' · [' + v.pagina + '] ' + v.testo;
+    box.appendChild(r);
+  }
+}
+
+function allarme(testo) {
+  const a = $('allarme');
+  a.style.display = 'block';
+  a.textContent = testo;
+  annota(testo, true);
+}
+
+async function impronta(buf) {
+  const h = await crypto.subtle.digest('SHA-256', buf);
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function improntaGuardianoSulServer() {
+  const r = await fetch(SW_URL + '?controllo=' + Date.now(), { cache: 'no-store' });
+  return impronta(await r.arrayBuffer());
+}
+
+function chiediStato(cosa) {
+  const c = navigator.serviceWorker && navigator.serviceWorker.controller;
+  if (!c) { $('s-guardiano').innerHTML = '<span class="ko">nessuno</span>'; $('s-fonte').textContent = 'rete (nessun guardiano)'; return; }
+  c.postMessage({ cosa: cosa || 'stato' });
+}
+
+function mostraStato(m) {
+  const buono = m.versione.includes('BUONO');
+  $('s-guardiano').innerHTML = '<span class="' + (buono ? 'ok' : 'ko') + '">' + m.versione + '</span>';
+  $('s-fonte').textContent = m.ultimaFonte;
+  const reg = m.registro;
+  if (!reg) {
+    $('s-fissata').textContent = '— (questo guardiano non fissa niente)';
+    $('s-server').textContent = '—';
+    $('s-controllo').textContent = '—';
+    return;
+  }
+  $('s-fissata').textContent = corta(reg.impronta);
+  const uguale = reg.ultimaImprontaServer === reg.impronta;
+  $('s-server').innerHTML = '<span class="' + (uguale ? 'ok' : 'ko') + '">' + corta(reg.ultimaImprontaServer) + (uguale ? ' (uguale)' : ' (DIVERSA)') + '</span>';
+  $('s-controllo').textContent = reg.ultimoControllo ? ora(reg.ultimoControllo) : '—';
+  const box = $('allarmi');
+  box.innerHTML = '';
+  if (!reg.allarmi.length) { box.textContent = 'nessuno'; return; }
+  for (const a of reg.allarmi.slice().reverse()) {
+    const r = document.createElement('div');
+    r.className = 'ko';
+    r.textContent = ora(a.quando) + ' · il server serve un notaio diverso (' + a.motivo + '): atteso ' + corta(a.attesa) + ', trovato ' + corta(a.trovata);
+    box.appendChild(r);
+  }
+}
+
+function sorveglia(reg) {
+  reg.addEventListener('updatefound', async () => {
+    const nuovo = reg.installing;
+    const avevaGuardiano = !!navigator.serviceWorker.controller;
+    if (avevaGuardiano) {
+      let imp = '?';
+      try { imp = corta(await improntaGuardianoSulServer()); } catch (e) {}
+      allarme('ATTENZIONE: il browser sta installando un guardiano nuovo (impronta sul server ' + imp + ').');
+    } else {
+      annota('Prima installazione del guardiano in corso.');
+    }
+    if (nuovo) nuovo.addEventListener('statechange', () => annota('Guardiano nuovo: stato «' + nuovo.state + '».', avevaGuardiano));
+  });
+}
+
+let avevaControllore = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+
+async function avvio() {
+  disegnaDiario();
+  $('s-guard-rif').textContent = corta(leggi(CHIAVE_GUARD_RIF, null));
+  annota('Pagina aperta. Guardiano presente: ' + (avevaControllore ? 'sì' : 'no') + '.');
+  if (!('serviceWorker' in navigator)) { allarme('Questo browser non ha i service worker.'); return; }
+
+  navigator.serviceWorker.addEventListener('message', e => {
+    const m = e.data || {};
+    if (m.cosa === 'stato') mostraStato(m);
+    if (m.cosa === 'controllo') {
+      const es = m.esito;
+      if (es.tipo === 'allarme') allarme('Il guardiano ha visto sul server un notaio DIVERSO da quello fissato (' + es.motivo + ').');
+      else if (es.tipo === 'errore') annota('Controllo del server non riuscito: ' + es.messaggio, true);
+      else annota('Controllo del server: notaio uguale a quello fissato (' + es.motivo + ').');
+      chiediStato();
+    }
+  });
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (avevaControllore) allarme('ATTENZIONE: il guardiano che controlla questa pagina è stato SOSTITUITO.');
+    else annota('Il guardiano ora controlla questa pagina.');
+    avevaControllore = true;
+    setTimeout(() => chiediStato(), 300);
+  });
+
+  // Come farebbe un notaio vero: se il guardiano è già stato installato, lo si registra a ogni apertura.
+  const reg = await navigator.serviceWorker.getRegistration(SW_AMBITO);
+  if (reg) sorveglia(reg);
+  if (leggi(CHIAVE_INSTALLATO, false)) {
+    try { const r = await navigator.serviceWorker.register(SW_URL, { scope: SW_AMBITO }); if (!reg) sorveglia(r); }
+    catch (e) { annota('Registrazione non riuscita: ' + e, true); }
+  }
+  navigator.serviceWorker.startMessages();
+  chiediStato();
+}
+
+$('b-installa').onclick = async () => {
+  try {
+    scrivi(CHIAVE_GUARD_RIF, await improntaGuardianoSulServer());
+    $('s-guard-rif').textContent = corta(leggi(CHIAVE_GUARD_RIF, null));
+    const r = await navigator.serviceWorker.register(SW_URL, { scope: SW_AMBITO });
+    sorveglia(r);
+    scrivi(CHIAVE_INSTALLATO, true);
+    annota('Richiesta l\'installazione del guardiano.');
+  } catch (e) { annota('Installazione non riuscita: ' + e, true); }
+};
+
+$('b-controlla').onclick = () => { annota('Chiesto un controllo del server.'); chiediStato('controlla'); };
+
+$('b-aggiorna').onclick = async () => {
+  const reg = await navigator.serviceWorker.getRegistration(SW_AMBITO);
+  if (!reg) { annota('Nessun guardiano installato.', true); return; }
+  annota('Chiesto al browser di cercare un guardiano nuovo.');
+  try { await reg.update(); annota('Ricerca finita.'); } catch (e) { annota('Ricerca non riuscita: ' + e, true); }
+};
+
+$('b-impronta-guard').onclick = async () => {
+  try {
+    const imp = await improntaGuardianoSulServer();
+    const rif = leggi(CHIAVE_GUARD_RIF, null);
+    const uguale = imp === rif;
+    annota('Impronta del guardiano sul server: ' + corta(imp) + (rif ? (uguale ? ' (uguale alla prima installazione)' : ' (DIVERSA dalla prima installazione)') : ''), rif && !uguale);
+  } catch (e) { annota('Lettura non riuscita: ' + e, true); }
+};
+
+$('b-cancella').onclick = async () => {
+  const regs = await navigator.serviceWorker.getRegistrations();
+  for (const r of regs) if (r.scope.includes('/sw-')) await r.unregister();
+  for (const k of await caches.keys()) if (k.startsWith('guardiano')) await caches.delete(k);
+  try { localStorage.removeItem(CHIAVE_DIARIO); localStorage.removeItem(CHIAVE_INSTALLATO); localStorage.removeItem(CHIAVE_GUARD_RIF); } catch (e) {}
+  location.reload();
+};
+
+avvio();
+</script>
+</body>
+</html>
