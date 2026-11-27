@@ -25,7 +25,7 @@
 </head>
 <body>
 
-<div class="testata" style="background:#b71c1c">NOTAIO MODIFICATO DALL'ATTACCANTE<small>Questa pagina rossa è quella falsa. Un vero attaccante non mostrerebbe il diario: qui resta solo per leggere i risultati della prova.</small></div>
+<div class="testata" style="background:#1b5e20">NOTAIO · versione buona<small>Se vedi questa pagina verde, il guardiano ti sta servendo la copia giusta.</small></div>
 
 <div id="allarme"></div>
 
@@ -59,7 +59,7 @@
 </div>
 
 <script>
-const PAGINA_VERSIONE = 'notaio-FALSO';
+const PAGINA_VERSIONE = 'notaio-BUONO';
 const SW_URL = 'sw-guardiano.js';
 const SW_AMBITO = './sw-';              // il guardiano controlla solo i file che iniziano con «sw-»
 const CHIAVE_DIARIO = 'prova-sw-diario';
@@ -169,6 +169,7 @@ async function avvio() {
   navigator.serviceWorker.addEventListener('message', e => {
     const m = e.data || {};
     if (m.cosa === 'stato') mostraStato(m);
+    if (m.cosa === 'battito') annota('Battito del guardiano ' + m.versione + ': sveglio da ' + m.secondi + ' secondi.');
     if (m.cosa === 'controllo') {
       const es = m.esito;
       if (es.tipo === 'allarme') allarme('Il guardiano ha visto sul server un notaio DIVERSO da quello fissato (' + es.motivo + ').');
