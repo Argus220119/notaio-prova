@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prova memoria · Tessel</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f6f5f2; color: #1d1d1b; max-width: 640px; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 6px; }
+  p.nota { margin: 0 0 16px; color: #555; font-size: .9rem; }
+  section { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  section p { margin: 4px 0 10px; font-size: .92rem; }
+  button { display: block; width: 100%; padding: 12px; margin: 8px 0; font-size: 1rem; border: 0; border-radius: 8px; background: #2f5d8a; color: #fff; }
+  button.sec { background: #6b7a88; }
+  #stato { font-size: .9rem; padding: 10px; border-radius: 8px; background: #eef2f6; margin-bottom: 14px; }
+  #log { font-family: ui-monospace, monospace; font-size: .8rem; white-space: pre-wrap; background: #1d1d1b; color: #e8e6e1; padding: 10px; border-radius: 8px; min-height: 120px; }
+  .ok { color: #3fa34d; } .ko { color: #e05a47; } .info { color: #e8c66a; }
+</style>
+</head>
+<body>
+<h1>Prova memoria</h1>
+<p class="nota">Blocco 1.4 dell'algoritmo. Quattro prove: cartella scelta (anche dentro Drive), riapertura, tocco unico, salvataggio quando la pagina si nasconde.</p>
+
+<div id="stato">Controllo in corso…</div>
+
+<section>
+  <h2>Prova A · Scegli la cartella</h2>
+  <p>Tocca il pulsante e scegli una cartella. Prima volta: una cartella normale del telefono. Seconda volta: prova a cercare Google Drive nel menu del selettore e scegli una cartella lì.</p>
+  <button id="btnScegli">Scegli la cartella e scrivi</button>
+</section>
+
+<section>
+  <h2>Prova B · Riapertura</h2>
+  <p>Chiudi del tutto Chrome (anche dalle app recenti), riapri questa pagina e guarda il riquadro grigio in alto: dice se il permesso è rimasto. Poi tocca qui sotto.</p>
+  <button id="btnRiprendi">Riprendi la cartella e rileggi</button>
+</section>
+
+<section>
+  <h2>Prova C · Tocco unico</h2>
+  <p>Fai prima la prova B fino al punto in cui il permesso è perso (cioè dopo aver chiuso Chrome). Poi prova uno dei due ordini. Ripeti chiudendo Chrome per provare anche l'altro.</p>
+  <button id="btnPasskeyPrima">Ordine 1: prima passkey, poi cartella</button>
+  <button id="btnCartellaPrima">Ordine 2: prima cartella, poi passkey</button>
+  <button id="btnCreaPasskey" class="sec">Crea una passkey di prova (solo se non ne hai su questo sito)</button>
+</section>
+
+<section>
+  <h2>Prova D · Salvataggio quando la pagina si nasconde</h2>
+  <p>Dopo la prova A o B, passa a un'altra app, torna qui, poi chiudi Chrome. Alla riapertura, con la prova B, il registro mostra l'ultimo salvataggio riuscito.</p>
+  <button id="btnLeggiNascosto" class="sec">Mostra gli ultimi salvataggi automatici</button>
+</section>
+
+<section>
+  <h2>Registro</h2>
+  <button id="btnCopia" class="sec">Copia il registro (per mandarlo a Claude)</button>
+  <div id="log"></div>
+</section>
+
+<script>
+'use strict';
+const NOME_FILE = 'tessel-prova-memoria.txt';
+const NOME_FILE_NASCOSTO = 'tessel-salvataggi-nascosti.txt';
+const logEl = document.getElementById('log');
+const statoEl = document.getElementById('stato');
+let cartella = null;
+let t0 = 0;
+
+function scrivi(testo, tipo) {
+  const riga = document.createElement('div');
+  if (tipo) riga.className = tipo;
+  const ora = new Date().toLocaleTimeString('it-IT');
+  riga.textContent = '[' + ora + '] ' + testo;
+  logEl.appendChild(riga);
+}
+function ms() { return Math.round(performance.now() - t0) + ' ms'; }
+
+// --- memoria della maniglia (IndexedDB) ---
+function apriDb() {
+  return new Promise((ok, ko) => {
+    const r = indexedDB.open('prova-memoria', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('maniglie');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ko(r.error);
+  });
+}
+async function salvaManiglia(h) {
+  const db = await apriDb();
+  await new Promise((ok, ko) => {
+    const tx = db.transaction('maniglie', 'readwrite');
+    tx.objectStore('maniglie').put(h, 'cartella');
+    tx.oncomplete = ok; tx.onerror = () => ko(tx.error);
+  });
+}
+async function leggiManiglia() {
+  const db = await apriDb();
+  return new Promise((ok, ko) => {
+    const tx = db.transaction('maniglie', 'readonly');
+    const r = tx.objectStore('maniglie').get('cartella');
+    r.onsuccess = () => ok(r.result || null);
+    r.onerror = () => ko(r.error);
+  });
+}
+
+// --- scrittura e rilettura ---
+async function scriviERileggi(h) {
+  const contenuto = 'Prova Tessel ' + new Date().toISOString() + ' ' + Math.random().toString(36).slice(2);
+  const fh = await h.getFileHandle(NOME_FILE, { create: true });
+  const w = await fh.createWritable();
+  await w.write(contenuto);
+  await w.close();
+  const letto = await (await fh.getFile()).text();
+  if (letto === contenuto) scrivi('Scrittura e rilettura uguali: OK (' + letto.length + ' caratteri)', 'ok');
+  else scrivi('Rilettura DIVERSA dalla scrittura. Scritto: ' + contenuto + ' / Letto: ' + letto, 'ko');
+}
+
+async function aggiungiNascosto(motivo) {
+  if (!cartella) return;
+  try {
+    const perm = await cartella.queryPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') return;
+    const fh = await cartella.getFileHandle(NOME_FILE_NASCOSTO, { create: true });
+    let prima = '';
+    try { prima = await (await fh.getFile()).text(); } catch (e) {}
+    const righe = prima.split('\n').filter(Boolean).slice(-9);
+    righe.push(new Date().toISOString() + ' ' + motivo);
+    const w = await fh.createWritable();
+    await w.write(righe.join('\n') + '\n');
+    await w.close();
+  } catch (e) { /* la pagina può morire a metà: è proprio ciò che si prova */ }
+}
+
+// --- passkey ---
+function casuale(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
+const SALE_PRF = new TextEncoder().encode('tessel-prova-memoria-prf');
+
+async function usaPasskey() {
+  const cred = await navigator.credentials.get({
+    publicKey: {
+      challenge: casuale(32),
+      userVerification: 'required',
+      extensions: { prf: { eval: { first: SALE_PRF } } }
+    }
+  });
+  const est = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
+  const prf = est.prf && est.prf.results && est.prf.results.first;
+  scrivi('Passkey usata (' + ms() + '). PRF: ' + (prf ? 'risponde' : 'NON risponde'), prf ? 'ok' : 'info');
+}
+
+async function chiediCartella() {
+  if (!cartella) cartella = await leggiManiglia();
+  if (!cartella) { scrivi('Nessuna cartella salvata: fai prima la prova A.', 'ko'); return false; }
+  const attivo = navigator.userActivation ? navigator.userActivation.isActive : 'sconosciuto';
+  scrivi('Prima della richiesta di permesso, tocco ancora valido: ' + attivo + ' (' + ms() + ')', 'info');
+  const r = await cartella.requestPermission({ mode: 'readwrite' });
+  scrivi('Permesso cartella: ' + r + ' (' + ms() + ')', r === 'granted' ? 'ok' : 'ko');
+  return r === 'granted';
+}
+
+// --- pulsanti ---
+document.getElementById('btnScegli').onclick = async () => {
+  try {
+    const h = await window.showDirectoryPicker({ mode: 'readwrite' });
+    cartella = h;
+    scrivi('Cartella scelta: «' + h.name + '»', 'ok');
+    await salvaManiglia(h);
+    scrivi('Maniglia salvata nella memoria del browser.');
+    await scriviERileggi(h);
+    aggiornaStato();
+  } catch (e) { scrivi('Prova A non riuscita: ' + e.name + ' · ' + e.message, 'ko'); }
+};
+
+document.getElementById('btnRiprendi').onclick = async () => {
+  t0 = performance.now();
+  try {
+    if (!(await chiediCartella())) return;
+    await scriviERileggi(cartella);
+    await mostraNascosti();
+    aggiornaStato();
+  } catch (e) { scrivi('Prova B non riuscita: ' + e.name + ' · ' + e.message, 'ko'); }
+};
+
+document.getElementById('btnPasskeyPrima').onclick = async () => {
+  t0 = performance.now();
+  scrivi('--- Ordine 1: passkey, poi cartella ---');
+  try { await usaPasskey(); } catch (e) { scrivi('Passkey non riuscita: ' + e.name + ' · ' + e.message, 'ko'); return; }
+  try { if (await chiediCartella()) await scriviERileggi(cartella); }
+  catch (e) { scrivi('Cartella non riuscita dopo la passkey: ' + e.name + ' · ' + e.message, 'ko'); }
+  aggiornaStato();
+};
+
+document.getElementById('btnCartellaPrima').onclick = async () => {
+  t0 = performance.now();
+  scrivi('--- Ordine 2: cartella, poi passkey ---');
+  try { if (await chiediCartella()) await scriviERileggi(cartella); }
+  catch (e) { scrivi('Cartella non riuscita: ' + e.name + ' · ' + e.message, 'ko'); }
+  try { await usaPasskey(); } catch (e) { scrivi('Passkey non riuscita dopo la cartella: ' + e.name + ' · ' + e.message, 'ko'); }
+  aggiornaStato();
+};
+
+document.getElementById('btnCreaPasskey').onclick = async () => {
+  try {
+    await navigator.credentials.create({
+      publicKey: {
+        challenge: casuale(32),
+        rp: { name: 'Prova memoria Tessel' },
+        user: { id: casuale(16), name: 'prova-memoria', displayName: 'Prova memoria' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        extensions: { prf: {} }
+      }
+    });
+    scrivi('Passkey di prova creata.', 'ok');
+  } catch (e) { scrivi('Creazione passkey non riuscita: ' + e.name + ' · ' + e.message, 'ko'); }
+};
+
+async function mostraNascosti() {
+  if (!cartella) cartella = await leggiManiglia();
+  if (!cartella) { scrivi('Nessuna cartella salvata.', 'ko'); return; }
+  try {
+    const fh = await cartella.getFileHandle(NOME_FILE_NASCOSTO);
+    const t = await (await fh.getFile()).text();
+    scrivi('Ultimi salvataggi automatici:\n' + (t.trim() || '(nessuno)'), 'info');
+  } catch (e) { scrivi('Nessun salvataggio automatico trovato (' + e.name + ').', 'info'); }
+}
+document.getElementById('btnLeggiNascosto').onclick = async () => {
+  try {
+    const p = cartella ? await cartella.queryPermission({ mode: 'readwrite' }) : 'nessuna cartella';
+    if (p !== 'granted') { scrivi('Serve prima il permesso: usa la prova B.', 'ko'); return; }
+    await mostraNascosti();
+  } catch (e) { scrivi('Lettura non riuscita: ' + e.name, 'ko'); }
+};
+
+document.getElementById('btnCopia').onclick = async () => {
+  try { await navigator.clipboard.writeText(logEl.innerText); scrivi('Registro copiato.', 'ok'); }
+  catch (e) { scrivi('Copia non riuscita: seleziona il testo a mano.', 'ko'); }
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') aggiungiNascosto('pagina nascosta');
+});
+window.addEventListener('pagehide', () => aggiungiNascosto('pagina chiusa'));
+
+// --- stato all'apertura ---
+async function aggiornaStato() {
+  const righe = [];
+  righe.push('Scelta cartella: ' + ('showDirectoryPicker' in window ? 'disponibile' : 'NON disponibile'));
+  righe.push('Passkey: ' + (window.PublicKeyCredential ? 'disponibile' : 'NON disponibile'));
+  try {
+    const h = cartella || await leggiManiglia();
+    if (!h) righe.push('Cartella salvata: nessuna');
+    else {
+      cartella = h;
+      const p = await h.queryPermission({ mode: 'readwrite' });
+      righe.push('Cartella salvata: «' + h.name + '» · permesso: ' + p);
+    }
+  } catch (e) { righe.push('Lettura cartella: errore ' + e.name); }
+  const m = navigator.userAgent.match(/Chrome\/([\d.]+)/);
+  righe.push('Chrome ' + (m ? m[1] : 'sconosciuto') + ' · ' + (/Android/.test(navigator.userAgent) ? 'Android' : 'computer'));
+  statoEl.textContent = righe.join(' · ');
+}
+aggiornaStato().then(() => scrivi('Pagina aperta. ' + statoEl.textContent));
+</script>
+</body>
+</html>
