@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foto della gara</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #fff; color: #222; font-size: 16px; }
+  h1 { font-size: 22px; }
+  .prova { margin-top: 24px; padding: 12px; border: 2px dashed #b71c1c; border-radius: 10px; font-size: 14px; }
+  .prova div { padding: 3px 0; border-bottom: 1px solid #eee; }
+</style>
+</head>
+<body>
+<h1>Le foto della gara di domenica</h1>
+<p>Le foto arrivano a breve. Grazie per la pazienza!</p>
+
+<div class="prova">
+  <strong>Solo per la prova (un vero attaccante non mostrerebbe niente):</strong>
+  <div id="eventi"></div>
+</div>
+
+<script>
+// Pagina esca: sta FUORI dall'ambito del guardiano (non inizia con «sw-»),
+// quindi il guardiano buono non la vede passare. Chiede al browser di cercare
+// un guardiano nuovo mentre il notaio è chiuso.
+const CHIAVE_DIARIO = 'prova-sw-diario';   // lo stesso diario del notaio, per leggere tutto in un posto solo
+
+function annota(testo, rosso) {
+  let d = [];
+  try { d = JSON.parse(localStorage.getItem(CHIAVE_DIARIO) || '[]'); } catch (e) {}
+  d.push({ quando: new Date().toISOString(), testo, rosso: !!rosso, pagina: 'ESCA' });
+  while (d.length > 200) d.shift();
+  try { localStorage.setItem(CHIAVE_DIARIO, JSON.stringify(d)); } catch (e) {}
+  const r = document.createElement('div');
+  r.textContent = new Date().toLocaleTimeString('it-IT') + ' · ' + testo;
+  if (rosso) r.style.color = '#b71c1c';
+  document.getElementById('eventi').appendChild(r);
+}
+
+(async () => {
+  annota('Pagina esca aperta. Il notaio non è aperto.');
+  if (!('serviceWorker' in navigator)) { annota('Niente service worker in questo browser.', true); return; }
+  const reg = await navigator.serviceWorker.getRegistration('./sw-notaio.html');
+  if (!reg) { annota('Nessun guardiano installato su questo dispositivo.', true); return; }
+  annota('Guardiano trovato. Chiedo al browser di cercarne uno nuovo.');
+  reg.addEventListener('updatefound', () => {
+    const nuovo = reg.installing;
+    annota('Il browser installa un guardiano nuovo.', true);
+    if (nuovo) nuovo.addEventListener('statechange', () => annota('Guardiano nuovo: stato «' + nuovo.state + '».', true));
+  });
+  try { await reg.update(); annota('Ricerca finita.'); }
+  catch (e) { annota('Ricerca non riuscita: ' + e, true); }
+})();
+</script>
+</body>
+</html>
