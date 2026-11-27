@@ -53,6 +53,7 @@
 <section>
   <h2>Registro</h2>
   <button id="btnCopia" class="sec">Copia il registro (per mandarlo a Claude)</button>
+  <button id="btnCancella" class="sec">Cancella il registro</button>
   <div id="log"></div>
 </section>
 
@@ -71,7 +72,24 @@ function scrivi(testo, tipo) {
   const ora = new Date().toLocaleTimeString('it-IT');
   riga.textContent = '[' + ora + '] ' + testo;
   logEl.appendChild(riga);
+  try {
+    const salvato = JSON.parse(localStorage.getItem('registro-prova') || '[]');
+    salvato.push([riga.textContent, tipo || '']);
+    localStorage.setItem('registro-prova', JSON.stringify(salvato.slice(-200)));
+  } catch (e) {}
 }
+function ripristinaRegistro() {
+  try {
+    const salvato = JSON.parse(localStorage.getItem('registro-prova') || '[]');
+    for (const [t, tipo] of salvato) {
+      const riga = document.createElement('div');
+      if (tipo) riga.className = tipo;
+      riga.textContent = t;
+      logEl.appendChild(riga);
+    }
+  } catch (e) {}
+}
+ripristinaRegistro();
 function ms() { return Math.round(performance.now() - t0) + ' ms'; }
 
 // --- memoria della maniglia (IndexedDB) ---
@@ -233,6 +251,11 @@ document.getElementById('btnLeggiNascosto').onclick = async () => {
 document.getElementById('btnCopia').onclick = async () => {
   try { await navigator.clipboard.writeText(logEl.innerText); scrivi('Registro copiato.', 'ok'); }
   catch (e) { scrivi('Copia non riuscita: seleziona il testo a mano.', 'ko'); }
+};
+
+document.getElementById('btnCancella').onclick = () => {
+  try { localStorage.removeItem('registro-prova'); } catch (e) {}
+  logEl.textContent = '';
 };
 
 document.addEventListener('visibilitychange', () => {
