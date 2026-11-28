@@ -1,0 +1,12 @@
+{
+ "corpo": {
+  "tipo": "Codice",
+  "nome": "app-prova.js",
+  "versione": "1",
+  "impronta": "MQ018Fd0poSiwGk6rYW0QLJjeM0yvTowoMR9HnSjeis",
+  "byte": 380,
+  "autore": "9M4s9s4PxtP4",
+  "ora": "2026-11-28T16:09:53.812Z"
+ },
+ "firma": "9tFibmeg86q1rL2QWk4tdFkgUfgwDCOinf3IpNU8JO-eGEQxdBE0qYmLH420-NLuPZnZGguyb0L4jdwPWieO8A"
+}

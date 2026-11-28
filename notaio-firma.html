@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tessel · il notaio controlla la firma dell'autore</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px; background: #f6f5f2; color: #222; }
+  h1 { font-size: 1.3em; margin: 0 0 4px; }
+  h2 { font-size: 1.05em; margin: 0 0 8px; }
+  section { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 14px; margin: 14px 0; }
+  .nota { color: #666; font-size: .9em; }
+  button { font-size: 1em; padding: 10px 14px; margin: 4px 4px 4px 0; border-radius: 8px; border: 1px solid #888; background: #fafafa; }
+  button.prim { background: #2d5; border-color: #2a4; color: #fff; font-weight: 600; }
+  .esito { padding: 8px; border-radius: 6px; margin-top: 8px; white-space: pre-wrap; }
+  .esito.ok { background: #e6f6e6; color: #160; } .esito.no { background: #fbe6e6; color: #b10; }
+  iframe { width: 100%; height: 140px; border: 2px solid #2a4; border-radius: 8px; background: #fff; margin-top: 8px; }
+  #diario { font-family: ui-monospace, monospace; font-size: .8em; white-space: pre-wrap; background: #222; color: #dfd; padding: 10px; border-radius: 8px; max-height: 260px; overflow: auto; }
+</style>
+<script src="chiave-autore.js"></script>
+</head>
+<body>
+<h1>Il notaio controlla la firma dell'autore</h1>
+<div class="nota">Blocco 2. Il notaio porta dentro di sé il calco della chiave dell'autore. Scarica la web app e la sua firma, controlla, e avvia nel riquadro chiuso solo ciò che l'autore ha firmato.</div>
+
+<section>
+  <div id="chiave"></div>
+  <button class="prim" id="bAvvia">Avvia la web app</button>
+  <div class="nota">Inganni (il notaio scarica i file veri e poi li altera prima di controllare):</div>
+  <button id="bCodice">Codice cambiato di un carattere</button>
+  <button id="bAltra">Firmata con un'altra chiave</button>
+  <button id="bSenza">Firma mancante</button>
+  <button id="bVersione">Firma di un'altra versione</button>
+  <div id="esito"></div>
+  <div id="riquadro"></div>
+</section>
+
+<section>
+  <h2>Diario della prova</h2>
+  <div id="diario"></div>
+</section>
+
+<script>
+"use strict";
+const APP = "app-prova.js";
+const enc = new TextEncoder();
+const $ = id => document.getElementById(id);
+function log(t) { const d = $("diario"); d.textContent += new Date().toLocaleTimeString() + "  " + t + "\n"; d.scrollTop = d.scrollHeight; }
+function b64u(buf) { const b = new Uint8Array(buf); let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function deb64u(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const r = atob(s); const b = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) b[i] = r.charCodeAt(i); return b; }
+function canonico(v) {
+  if (Array.isArray(v)) return "[" + v.map(canonico).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canonico(v[k])).join(",") + "}";
+  return JSON.stringify(v);
+}
+
+const haChiave = typeof CHIAVE_AUTORE !== "undefined";
+$("chiave").innerHTML = haChiave
+  ? '<div class="esito ok">Calco dell\'autore presente, impronta ' + CHIAVE_AUTORE.impronta + '.</div>'
+  : '<div class="esito no">Manca chiave-autore.js: caricalo su GitHub accanto a questa pagina.</div>';
+
+async function controlla(codice, firmaFile) {
+  const passi = [];
+  const no = m => ({ ok: false, motivo: m, passi: passi.concat("✗ " + m) });
+  if (!haChiave) return no("il notaio non ha il calco dell'autore");
+  if (!firmaFile) return no("la web app non ha una firma: il notaio non avvia codice non firmato");
+  const c = firmaFile.corpo;
+  if (c.tipo !== "Codice") return no("la firma non è una firma di codice");
+  if (c.autore !== CHIAVE_AUTORE.impronta) passi.push("! la firma dichiara un altro autore (" + c.autore + ")");
+  const k = await crypto.subtle.importKey("jwk", CHIAVE_AUTORE.chiave, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+  let buona = false;
+  try { buona = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, k, deb64u(firmaFile.firma), enc.encode(canonico(c))); } catch (e) {}
+  if (!buona) return no("la firma non è dell'autore");
+  passi.push("✓ firma dell'autore: " + c.nome + " versione " + c.versione + ", firmata il " + c.ora.slice(0, 10));
+  const imp = b64u(await crypto.subtle.digest("SHA-256", codice));
+  if (imp !== c.impronta) return no("il codice arrivato non è quello firmato (impronta diversa)");
+  passi.push("✓ il codice arrivato è esattamente quello firmato (" + codice.byteLength + " byte)");
+  return { ok: true, passi: passi, versione: c.versione };
+}
+
+function avviaNelRiquadro(codice) {
+  const testo = new TextDecoder().decode(codice);
+  const f = document.createElement("iframe");
+  f.setAttribute("sandbox", "allow-scripts");
+  f.srcdoc = '<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'"></head><body><script>' + testo.replace(/<\/script/gi, "<\\/script") + '<\/script></body></html>';
+  $("riquadro").innerHTML = ""; $("riquadro").appendChild(f);
+}
+
+async function prova(inganno) {
+  $("esito").innerHTML = ""; $("riquadro").innerHTML = "";
+  try {
+    const nocache = "?t=" + Date.now();
+    const r1 = await fetch(APP + nocache, { cache: "no-store" });
+    if (!r1.ok) { log("manca " + APP + " sul sito"); return; }
+    let codice = new Uint8Array(await r1.arrayBuffer());
+    const r2 = await fetch(APP + ".firma.json" + nocache, { cache: "no-store" });
+    let firmaFile = r2.ok ? await r2.json() : null;
+    log((inganno ? "inganno «" + inganno + "»: " : "") + "scaricati " + APP + " (" + codice.byteLength + " byte) e " + (firmaFile ? "la sua firma" : "nessuna firma"));
+
+    if (inganno === "codice") { codice = codice.slice(); const i = codice.indexOf(49); codice[i >= 0 ? i : 0] ^= 1; log("   cambiato un carattere del codice, come farebbe chi prende il dominio della web app"); }
+    if (inganno === "senza") { firmaFile = null; log("   tolta la firma"); }
+    if (inganno === "altra" && firmaFile) {
+      const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+      firmaFile = JSON.parse(JSON.stringify(firmaFile));
+      firmaFile.firma = b64u(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, kp.privateKey, enc.encode(canonico(firmaFile.corpo))));
+      log("   rifirmata con una chiave nuova, non dell'autore");
+    }
+    if (inganno === "versione" && firmaFile) {
+      firmaFile = JSON.parse(JSON.stringify(firmaFile)); firmaFile.corpo.versione = String(+firmaFile.corpo.versione + 1 || "2");
+      log("   nella firma cambiato il numero di versione, senza rifirmare");
+    }
+
+    const v = await controlla(codice, firmaFile);
+    v.passi.forEach(p => log("   " + p));
+    if (v.ok) {
+      $("esito").innerHTML = '<div class="esito ok">Avviata: è la web app firmata dall\'autore, versione ' + v.versione + '.</div>';
+      avviaNelRiquadro(codice);
+      log("   avviata nel riquadro chiuso");
+    } else {
+      $("esito").innerHTML = '<div class="esito no">Rifiutata: ' + v.motivo + '. Il notaio non la avvia.</div>';
+    }
+  } catch (e) { log("errore: " + e.message); }
+}
+
+$("bAvvia").onclick = () => prova(null);
+$("bCodice").onclick = () => prova("codice");
+$("bAltra").onclick = () => prova("altra");
+$("bSenza").onclick = () => prova("senza");
+$("bVersione").onclick = () => prova("versione");
+log("pronto su " + location.origin + (haChiave ? ", calco dell'autore " + CHIAVE_AUTORE.impronta : ", SENZA calco dell'autore"));
+</script>
+</body>
+</html>
