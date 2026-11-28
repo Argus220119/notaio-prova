@@ -250,10 +250,11 @@ $("bVerifica").onclick = async () => {
   try { n = JSON.parse($("tNascita").value); v = JSON.parse($("tVoce").value); } catch (e) { $("esitoBruno").innerHTML = '<div class="esito no">Testo non leggibile.</div>'; return; }
   // Bruno controlla prima la Nascita da sola (è firmata dalla sua stessa passkey), poi la voce
   const vn = await verifica(n, n);
-  if (!vn.ok) { $("esitoBruno").innerHTML = '<div class="esito no">Nascita non valida.\n' + vn.passi.join("\n") + "</div>"; log("Bruno: Nascita non valida, " + vn.motivo); return; }
+  if (!vn.ok) { $("esitoBruno").innerHTML = '<div class="esito no">Nascita falsa: la carta d\'identità è stata alterata, Bruno non guarda nemmeno la voce.\n\n' + vn.passi.join("\n") + "</div>"; log("Bruno: Nascita non valida, " + vn.motivo); return; }
   const stessa = canonico(v) === canonico(n);
   const vv = stessa ? vn : await verifica(n, v);
-  $("esitoBruno").innerHTML = '<div class="esito ' + (vv.ok ? "ok" : "no") + '">' + (vv.ok ? "Valida." : "Non valida.") + "\nNascita: ✓ firmata da se stessa\n" + (stessa ? "" : vv.passi.join("\n")) + "</div>";
+  const titolo = vv.ok ? "Valida: la Nascita è autentica e la voce l'ha firmata lei." : "Voce falsa. La Nascita di Anna è autentica, ma questa voce non l'ha firmata lei così.";
+  $("esitoBruno").innerHTML = '<div class="esito ' + (vv.ok ? "ok" : "no") + '">' + titolo + "\n\nControlli sulla voce:\n" + (stessa ? "(la voce è la Nascita stessa)" : vv.passi.join("\n")) + "</div>";
   log("Bruno: " + (vv.ok ? "valida" : "non valida, " + vv.motivo));
 };
 function modifica(fn, cosa) {
