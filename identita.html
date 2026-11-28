@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tessel · prova dell'identità</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 16px; background: #f6f5f2; color: #222; }
+  h1 { font-size: 1.3em; margin: 0 0 4px; }
+  h2 { font-size: 1.05em; margin: 0 0 8px; }
+  .nota { color: #666; font-size: .9em; }
+  section { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 14px; margin: 14px 0; }
+  section.bruno { border: 2px dashed #7a6; }
+  button { font-size: 1em; padding: 10px 14px; margin: 4px 4px 4px 0; border-radius: 8px; border: 1px solid #888; background: #fafafa; }
+  button.prim { background: #2d5; border-color: #2a4; color: #fff; font-weight: 600; }
+  select, textarea { width: 100%; box-sizing: border-box; font-size: .85em; }
+  textarea { font-family: ui-monospace, monospace; height: 110px; }
+  .ok { color: #160; font-weight: 600; }
+  .no { color: #b10; font-weight: 600; }
+  #diario { font-family: ui-monospace, monospace; font-size: .8em; white-space: pre-wrap; background: #222; color: #dfd; padding: 10px; border-radius: 8px; max-height: 260px; overflow: auto; }
+  .esito { padding: 8px; border-radius: 6px; margin-top: 8px; white-space: pre-wrap; }
+  .esito.ok { background: #e6f6e6; } .esito.no { background: #fbe6e6; }
+</style>
+</head>
+<body>
+<h1>Tessel · prova dell'identità</h1>
+<div class="nota">Blocco 7. La Nascita dichiara il calco della passkey e il suo dominio; ogni firma conserva la busta del browser. Solo prova: le scatole stanno nella memoria del browser, niente QR e niente memoria vera.</div>
+
+<section>
+  <h2>1 · Nascita</h2>
+  <div class="nota">Due tocchi: il primo crea la passkey e cattura il calco, il secondo firma la voce di Nascita.</div>
+  <button class="prim" id="bCrea">Crea la passkey</button>
+  <button class="prim" id="bFirmaNascita" disabled>Firma la Nascita</button>
+  <div id="esitoNascita"></div>
+</section>
+
+<section>
+  <h2>2 · Rientro</h2>
+  <div class="nota">Scatola corrente:</div>
+  <select id="sScatola"></select>
+  <div>
+    <button class="prim" id="bEntra">Entra in questa scatola</button>
+    <button id="bQualsiasi">Entra con una passkey qualsiasi</button>
+  </div>
+  <div class="nota">Per provare il rifiuto: crea due scatole, scegli la prima qui sopra, poi «passkey qualsiasi» e nel telefono scegli la seconda.</div>
+  <div id="esitoRientro"></div>
+  <button id="bCancella">Cancella le scatole di prova da questa pagina</button>
+</section>
+
+<section class="bruno">
+  <h2>3 · Bruno controlla</h2>
+  <div class="nota">Bruno non ha passkey né memoria: ha solo la Nascita di Anna e una voce firmata.</div>
+  <div class="nota">Nascita di Anna</div>
+  <textarea id="tNascita"></textarea>
+  <div class="nota">Voce da controllare</div>
+  <textarea id="tVoce"></textarea>
+  <div>
+    <button id="bCopia">Copia qui la scatola corrente</button>
+    <button class="prim" id="bVerifica">Verifica</button>
+  </div>
+  <div>
+    <button id="bLettera">Inganno: cambia una lettera della voce</button>
+    <button id="bDominio">Inganno: cambia il dominio sulla busta</button>
+    <button id="bDominioNascita">Inganno: cambia il dominio nella Nascita</button>
+  </div>
+  <div id="esitoBruno"></div>
+</section>
+
+<section>
+  <h2>Diario della prova</h2>
+  <div id="diario"></div>
+</section>
+
+<script>
+"use strict";
+// ---------- strumenti ----------
+const enc = new TextEncoder(), dec = new TextDecoder();
+const $ = id => document.getElementById(id);
+function log(t) { const d = $("diario"); d.textContent += new Date().toLocaleTimeString() + "  " + t + "\n"; d.scrollTop = d.scrollHeight; }
+function b64u(buf) { const b = new Uint8Array(buf); let s = ""; for (const x of b) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function deb64u(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const r = atob(s); const b = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) b[i] = r.charCodeAt(i); return b; }
+async function sha256(bytes) { return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)); }
+function uguali(a, b) { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; }
+// forma canonica: chiavi in ordine, così la stessa voce dà sempre la stessa impronta
+function canonico(v) {
+  if (Array.isArray(v)) return "[" + v.map(canonico).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canonico(v[k])).join(",") + "}";
+  return JSON.stringify(v);
+}
+async function impronta(corpo) { return sha256(enc.encode(canonico(corpo))); }
+function caso(n) { return crypto.getRandomValues(new Uint8Array(n)); }
+// firma ECDSA della passkey: arriva in DER, WebCrypto la vuole grezza (r||s)
+function derARaw(der) {
+  let i = 2; if (der[1] & 0x80) i = 2 + (der[1] & 0x7f);
+  function intero() { if (der[i++] !== 0x02) throw new Error("DER"); const len = der[i++]; let v = der.slice(i, i + len); i += len; while (v.length > 32 && v[0] === 0) v = v.slice(1); const o = new Uint8Array(32); o.set(v, 32 - v.length); return o; }
+  const r = intero(), s = intero(); const out = new Uint8Array(64); out.set(r); out.set(s, 32); return out;
+}
+
+// ---------- archivio di prova ----------
+const CHIAVE = "tessel-prova-identita";
+function leggiScatole() { try { return JSON.parse(localStorage.getItem(CHIAVE) || "[]"); } catch (e) { return []; } }
+function scriviScatole(l) { try { localStorage.setItem(CHIAVE, JSON.stringify(l)); } catch (e) { log("memoria del browser non scrivibile: " + e.message); } }
+function aggiornaMenu(sel) {
+  const l = leggiScatole(), s = $("sScatola"); s.innerHTML = "";
+  l.forEach((x, i) => { const o = document.createElement("option"); o.value = i; o.textContent = x.nascita.corpo.nome + " · " + x.nascita.corpo.ora.slice(0, 16); s.appendChild(o); });
+  if (sel !== undefined) s.value = sel;
+  if (!l.length) { const o = document.createElement("option"); o.textContent = "nessuna scatola"; s.appendChild(o); }
+}
+function scatolaCorrente() { return leggiScatole()[+$("sScatola").value]; }
+
+// ---------- nome a sorte (lo tira il notaio) ----------
+const ANIMALI = ["Volpe","Lince","Gufo","Lontra","Airone","Riccio","Falco","Tasso","Cervo","Merlo","Istrice","Martora"];
+const COLORI = ["Gialla","Blu","Rossa","Verde","Grigia","Bruna","Bianca","Nera","Viola","Ambra"];
+function nomeASorte() { const r = caso(3); return ANIMALI[r[0] % ANIMALI.length] + " " + COLORI[r[1] % COLORI.length] + " " + (r[2] % 90 + 10); }
+
+// ---------- 1 · Nascita ----------
+let inCorso = null;
+$("bCrea").onclick = async () => {
+  $("esitoNascita").innerHTML = "";
+  try {
+    const nome = nomeASorte(), userId = caso(16), dominio = location.hostname;
+    log("nascita: nome tirato a sorte «" + nome + "», dominio " + dominio);
+    const cred = await navigator.credentials.create({ publicKey: {
+      rp: { name: "Tessel prova" },
+      user: { id: userId, name: nome, displayName: "Tessel · " + nome },
+      challenge: caso(32),
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { residentKey: "required", userVerification: "required" },
+      attestation: "none"
+    }});
+    const r = cred.response;
+    const alg = r.getPublicKeyAlgorithm ? r.getPublicKeyAlgorithm() : null;
+    const spki = r.getPublicKey ? r.getPublicKey() : null;
+    if (!spki) { log("ERRORE: il browser non consegna il calco (getPublicKey vuoto)"); $("esitoNascita").innerHTML = '<div class="esito no">Il browser non consegna il calco: questa è un\'informazione per l\'algoritmo.</div>'; return; }
+    log("calco catturato: algoritmo " + alg + (alg === -7 ? " (P-256)" : alg === -257 ? " (RSA)" : "") + ", " + spki.byteLength + " byte");
+    inCorso = { corpo: {
+      tipo: "Nascita",
+      nome: nome,
+      firma: { alg: alg, chiave: b64u(spki), id: b64u(cred.rawId), dominio: dominio },
+      cifratura: "segnaposto-prova",
+      regole: "0.21-prova",
+      informativa: "ho ricevuto l'informativa versione 1 (segnaposto)",
+      termini: "accetto i termini versione 1 (segnaposto)",
+      ora: new Date().toISOString()
+    }};
+    $("bFirmaNascita").disabled = false;
+    $("esitoNascita").innerHTML = '<div class="esito ok">Passkey creata per «' + nome + '». Ora tocca «Firma la Nascita».</div>';
+  } catch (e) { log("nascita fallita: " + e.name + " " + e.message); }
+};
+
+async function firmaConPasskey(corpo, credIdB64) {
+  const imp = await impronta(corpo);
+  const opz = { challenge: imp, userVerification: "required" };
+  if (credIdB64) opz.allowCredentials = [{ type: "public-key", id: deb64u(credIdB64) }];
+  const a = await navigator.credentials.get({ publicKey: opz });
+  return { id: b64u(a.rawId), busta: {
+    authenticatorData: b64u(a.response.authenticatorData),
+    clientDataJSON: b64u(a.response.clientDataJSON),
+    signature: b64u(a.response.signature)
+  }, utente: a.response.userHandle ? b64u(a.response.userHandle) : null };
+}
+
+$("bFirmaNascita").onclick = async () => {
+  if (!inCorso) return;
+  try {
+    const f = await firmaConPasskey(inCorso.corpo, inCorso.corpo.firma.id);
+    const nascita = { corpo: inCorso.corpo, busta: f.busta };
+    const v = await verifica(nascita, nascita);
+    log("Nascita firmata, " + JSON.stringify(nascita).length + " byte con la busta; autoverifica: " + (v.ok ? "valida" : "NON valida"));
+    v.passi.forEach(p => log("   " + p));
+    const l = leggiScatole(); l.push({ nascita: nascita, ultima: nascita }); scriviScatole(l);
+    aggiornaMenu(l.length - 1);
+    $("esitoNascita").innerHTML = '<div class="esito ' + (v.ok ? "ok" : "no") + '">' + (v.ok ? "Nascita firmata e verificata." : "Nascita firmata ma non verificata: " + v.motivo) + "</div>";
+    inCorso = null; $("bFirmaNascita").disabled = true;
+  } catch (e) { log("firma della Nascita fallita: " + e.name + " " + e.message); }
+};
+
+// ---------- verifica (è la stessa per il notaio e per Bruno) ----------
+async function verifica(nascita, voce) {
+  const passi = [];
+  const no = m => ({ ok: false, motivo: m, passi: passi.concat("✗ " + m) });
+  try {
+    const f = nascita.corpo.firma;
+    const cd = deb64u(voce.busta.clientDataJSON), ad = deb64u(voce.busta.authenticatorData), sig = deb64u(voce.busta.signature);
+    let busta; try { busta = JSON.parse(dec.decode(cd)); } catch (e) { return no("busta illeggibile"); }
+    if (busta.type !== "webauthn.get") return no("la busta non è una firma (tipo " + busta.type + ")");
+    passi.push("✓ tipo della busta: firma");
+    const imp = await impronta(voce.corpo);
+    if (busta.challenge !== b64u(imp)) return no("l'impronta sulla busta non è quella della voce: il testo è stato cambiato");
+    passi.push("✓ l'impronta sulla busta corrisponde alla voce");
+    let host; try { host = new URL(busta.origin).hostname; } catch (e) { return no("dominio sulla busta illeggibile"); }
+    if (host !== f.dominio) return no("dominio sulla busta (" + host + ") diverso da quello della Nascita (" + f.dominio + ")");
+    passi.push("✓ dominio sulla busta uguale a quello della Nascita: " + host);
+    if (!uguali(ad.slice(0, 32), await sha256(enc.encode(f.dominio)))) return no("il telefono ha firmato per un altro dominio");
+    passi.push("✓ il telefono ha firmato per quel dominio");
+    if (!(ad[32] & 0x01)) return no("il telefono non conferma la presenza dell'utente");
+    passi.push("✓ presenza dell'utente" + ((ad[32] & 0x04) ? " e sblocco" : " (sblocco non dichiarato)"));
+    const dati = new Uint8Array(ad.length + 32); dati.set(ad); dati.set(await sha256(cd), ad.length);
+    let buona;
+    if (f.alg === -7) {
+      const k = await crypto.subtle.importKey("spki", deb64u(f.chiave), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+      buona = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, k, derARaw(sig), dati);
+    } else if (f.alg === -257) {
+      const k = await crypto.subtle.importKey("spki", deb64u(f.chiave), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+      buona = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", k, sig, dati);
+    } else return no("algoritmo non previsto: " + f.alg);
+    if (!buona) return no("la firma non corrisponde al calco della Nascita");
+    passi.push("✓ la firma corrisponde al calco della Nascita");
+    if (voce !== nascita && voce.corpo.nascita !== b64u(await impronta(nascita.corpo))) return no("la voce non dichiara questa Nascita");
+    if (voce !== nascita) passi.push("✓ la voce dichiara questa Nascita");
+    return { ok: true, passi: passi };
+  } catch (e) { return no("errore nella verifica: " + e.message); }
+}
+
+// ---------- 2 · Rientro ----------
+async function rientro(soloQuesta) {
+  const s = scatolaCorrente(); $("esitoRientro").innerHTML = "";
+  if (!s) { log("nessuna scatola: crea prima una Nascita"); return; }
+  const n = s.nascita;
+  const corpo = { tipo: "Accensione", nascita: b64u(await impronta(n.corpo)), ora: new Date().toISOString(), caso: b64u(caso(8)) };
+  try {
+    log("rientro in «" + n.corpo.nome + "» " + (soloQuesta ? "chiedendo la sua passkey" : "con una passkey qualsiasi del sito"));
+    const f = await firmaConPasskey(corpo, soloQuesta ? n.corpo.firma.id : null);
+    if (f.id !== n.corpo.firma.id) {
+      const altra = leggiScatole().find(x => x.nascita.corpo.firma.id === f.id);
+      log("✗ passkey estranea" + (altra ? " (è di «" + altra.nascita.corpo.nome + "»)" : "") + ": rifiutata");
+      $("esitoRientro").innerHTML = '<div class="esito no">Passkey estranea: non è quella dichiarata nella Nascita di «' + n.corpo.nome + '». Rifiutata.</div>';
+      return;
+    }
+    const voce = { corpo: corpo, busta: f.busta };
+    const v = await verifica(n, voce);
+    v.passi.forEach(p => log("   " + p));
+    const l = leggiScatole(); const i = +$("sScatola").value; l[i].ultima = voce; scriviScatole(l);
+    $("esitoRientro").innerHTML = '<div class="esito ' + (v.ok ? "ok" : "no") + '">' + (v.ok ? "Bentornata, «" + n.corpo.nome + "»: passkey giusta e firma verificata." : "Rifiutata: " + v.motivo) + "</div>";
+  } catch (e) { log("rientro fallito: " + e.name + " " + e.message); }
+}
+$("bEntra").onclick = () => rientro(true);
+$("bQualsiasi").onclick = () => rientro(false);
+$("bCancella").onclick = () => { scriviScatole([]); aggiornaMenu(); log("scatole di prova cancellate da questa pagina; le passkey restano nel Gestore, da cancellare a mano"); };
+
+// ---------- 3 · Bruno ----------
+$("bCopia").onclick = () => {
+  const s = scatolaCorrente(); if (!s) return;
+  $("tNascita").value = JSON.stringify(s.nascita, null, 1);
+  $("tVoce").value = JSON.stringify(s.ultima, null, 1);
+  $("esitoBruno").innerHTML = "";
+};
+$("bVerifica").onclick = async () => {
+  let n, v;
+  try { n = JSON.parse($("tNascita").value); v = JSON.parse($("tVoce").value); } catch (e) { $("esitoBruno").innerHTML = '<div class="esito no">Testo non leggibile.</div>'; return; }
+  // Bruno controlla prima la Nascita da sola (è firmata dalla sua stessa passkey), poi la voce
+  const vn = await verifica(n, n);
+  if (!vn.ok) { $("esitoBruno").innerHTML = '<div class="esito no">Nascita non valida.\n' + vn.passi.join("\n") + "</div>"; log("Bruno: Nascita non valida, " + vn.motivo); return; }
+  const stessa = canonico(v) === canonico(n);
+  const vv = stessa ? vn : await verifica(n, v);
+  $("esitoBruno").innerHTML = '<div class="esito ' + (vv.ok ? "ok" : "no") + '">' + (vv.ok ? "Valida." : "Non valida.") + "\nNascita: ✓ firmata da se stessa\n" + (stessa ? "" : vv.passi.join("\n")) + "</div>";
+  log("Bruno: " + (vv.ok ? "valida" : "non valida, " + vv.motivo));
+};
+function modifica(fn, cosa) {
+  try { const v = JSON.parse($(cosa).value); fn(v); $(cosa).value = JSON.stringify(v, null, 1); $("esitoBruno").innerHTML = ""; }
+  catch (e) { log("prima copia qui la scatola corrente"); }
+}
+$("bLettera").onclick = () => modifica(v => { v.corpo.ora = v.corpo.ora.replace(/\d(?=Z$|\.\d+Z$)/, d => (+d + 1) % 10); log("inganno: cambiata una cifra dell'ora nella voce"); }, "tVoce");
+$("bDominio").onclick = () => modifica(v => { const b = JSON.parse(dec.decode(deb64u(v.busta.clientDataJSON))); b.origin = "https://notaio-falso.example"; v.busta.clientDataJSON = b64u(enc.encode(JSON.stringify(b))); log("inganno: dominio sulla busta cambiato in notaio-falso.example"); }, "tVoce");
+$("bDominioNascita").onclick = () => modifica(v => { v.corpo.firma.dominio = "notaio-falso.example"; log("inganno: dominio nella Nascita cambiato in notaio-falso.example"); }, "tNascita");
+
+// ---------- avvio ----------
+aggiornaMenu();
+if (!window.PublicKeyCredential) log("questo browser non supporta le passkey");
+else log("pronta su " + location.origin);
+</script>
+</body>
+</html>
