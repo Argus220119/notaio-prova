@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prova passkey orfana</title>
+<style>
+body{font:17px/1.5 system-ui,sans-serif;margin:0;padding:20px;max-width:640px;background:#0b1630;color:#e9eefb}
+h1{font-size:26px;margin:0 0 6px}p{color:#a9b6d6}
+button{display:block;width:100%;min-height:48px;margin:10px 0;font:600 17px system-ui;border-radius:10px;border:0;background:#ffd98a;color:#1a1405}
+button.sec{background:#122247;color:#ffd98a;border:1px solid #ffd98a}
+pre{white-space:pre-wrap;background:#122247;padding:12px;border-radius:10px;font-size:14px;min-height:80px}
+</style></head><body>
+<h1>Passkey orfana</h1>
+<p>Prova se il sito riesce a far sparire da solo una passkey che non serve più, oppure se va cancellata a mano.</p>
+<button id="b1">1 · Crea la passkey di prova</button>
+<button id="b2">2 · Segnala al gestore che è sconosciuta</button>
+<button id="b3" class="sec">3 · Segnala che nessuna passkey di prova è valida</button>
+<button id="b4" class="sec">4 · Prova ad accedere con quella passkey</button>
+<pre id="log"></pre>
+<script>{
+const $=id=>document.getElementById(id), log=t=>{$("log").textContent+=t+"\n"};
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+const rp=location.hostname;
+const salva=o=>{try{localStorage.setItem("orfana",JSON.stringify(o))}catch(e){}};
+const leggi=()=>{try{return JSON.parse(localStorage.getItem("orfana")||"null")}catch(e){return null}};
+log("Sito: "+rp);
+log("Segnala sconosciuta: "+(PublicKeyCredential.signalUnknownCredential?"sì":"no"));
+log("Segnala elenco valido: "+(PublicKeyCredential.signalAllAcceptedCredentials?"sì":"no"));
+const p=leggi(); if(p) log("Passkey di prova ricordata: "+p.nome+" · "+p.id.slice(0,12)+"…");
+$("b1").onclick=async()=>{try{
+  const uid=crypto.getRandomValues(new Uint8Array(16)), nome="prova-orfana-"+new Date().toISOString().slice(11,19);
+  const c=await navigator.credentials.create({publicKey:{rp:{name:"Prova orfana",id:rp},user:{id:uid,name:nome,displayName:nome},
+    challenge:crypto.getRandomValues(new Uint8Array(32)),pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+    authenticatorSelection:{residentKey:"required",userVerification:"required"}}});
+  salva({id:c.id,uid:b64(uid),nome}); log("Creata: "+nome+". Ora guardala nel Gestore delle password, poi premi 2.");
+}catch(e){log("Errore nella creazione: "+e.name+" "+e.message)}};
+$("b2").onclick=async()=>{const p=leggi(); if(!p) return log("Prima crea la passkey (1).");
+  if(!PublicKeyCredential.signalUnknownCredential) return log("Questo browser non sa segnalare: va cancellata a mano.");
+  try{await PublicKeyCredential.signalUnknownCredential({rpId:rp,credentialId:p.id}); log("Segnale mandato per "+p.nome+". Ricontrolla il Gestore delle password: c'è ancora?");}
+  catch(e){log("Errore nel segnale: "+e.name+" "+e.message)}};
+$("b3").onclick=async()=>{const p=leggi(); if(!p) return log("Prima crea la passkey (1).");
+  if(!PublicKeyCredential.signalAllAcceptedCredentials) return log("Questo browser non sa segnalare l'elenco.");
+  try{await PublicKeyCredential.signalAllAcceptedCredentials({rpId:rp,userId:p.uid,allAcceptedCredentialIds:[]}); log("Segnale mandato: per "+p.nome+" nessuna passkey è valida. Ricontrolla il Gestore.");}
+  catch(e){log("Errore nel segnale: "+e.name+" "+e.message)}};
+$("b4").onclick=async()=>{const p=leggi(); if(!p) return log("Prima crea la passkey (1).");
+  try{await navigator.credentials.get({publicKey:{rpId:rp,challenge:crypto.getRandomValues(new Uint8Array(32)),
+    allowCredentials:[{type:"public-key",id:unb64(p.id)}],userVerification:"required"}}); log("La passkey funziona ancora: non è sparita.");}
+  catch(e){log("Accesso non riuscito: "+e.name+". Se il gestore non la propone più, è sparita.")}};
+}</script>
+</body></html>
