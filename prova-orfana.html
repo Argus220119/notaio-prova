@@ -12,6 +12,7 @@ pre{white-space:pre-wrap;background:#122247;padding:12px;border-radius:10px;font
 <p>Prova se il sito riesce a far sparire da solo una passkey che non serve più, oppure se va cancellata a mano.</p>
 <button id="b1">1 · Crea la passkey di prova</button>
 <button id="b2">2 · Segnala al gestore che è sconosciuta</button>
+<button id="b1b">1b · Crea e «dimentica» l'identificativo (nascita interrotta)</button>
 <button id="b3" class="sec">3 · Segnala che nessuna passkey di prova è valida</button>
 <button id="b4" class="sec">4 · Prova ad accedere con quella passkey</button>
 <pre id="log"></pre>
@@ -25,7 +26,7 @@ const leggi=()=>{try{return JSON.parse(localStorage.getItem("orfana")||"null")}c
 log("Sito: "+rp);
 log("Segnala sconosciuta: "+(PublicKeyCredential.signalUnknownCredential?"sì":"no"));
 log("Segnala elenco valido: "+(PublicKeyCredential.signalAllAcceptedCredentials?"sì":"no"));
-const p=leggi(); if(p) log("Passkey di prova ricordata: "+p.nome+" · "+p.id.slice(0,12)+"…");
+const p=leggi(); if(p) log("Passkey di prova ricordata: "+p.nome+(p.id?" · "+p.id.slice(0,12)+"…":" · identificativo non salvato"));
 $("b1").onclick=async()=>{try{
   const uid=crypto.getRandomValues(new Uint8Array(16)), nome="prova-orfana-"+new Date().toISOString().slice(11,19);
   const c=await navigator.credentials.create({publicKey:{rp:{name:"Prova orfana",id:rp},user:{id:uid,name:nome,displayName:nome},
@@ -33,7 +34,15 @@ $("b1").onclick=async()=>{try{
     authenticatorSelection:{residentKey:"required",userVerification:"required"}}});
   salva({id:c.id,uid:b64(uid),nome}); log("Creata: "+nome+". Ora guardala nel Gestore delle password, poi premi 2.");
 }catch(e){log("Errore nella creazione: "+e.name+" "+e.message)}};
-$("b2").onclick=async()=>{const p=leggi(); if(!p) return log("Prima crea la passkey (1).");
+$("b1b").onclick=async()=>{try{
+  const uid=crypto.getRandomValues(new Uint8Array(16)), nome="prova-interrotta-"+new Date().toISOString().slice(11,19);
+  salva({id:null,uid:b64(uid),nome}); // come il notaio: nome e utente scritti PRIMA della passkey
+  await navigator.credentials.create({publicKey:{rp:{name:"Prova orfana",id:rp},user:{id:uid,name:nome,displayName:nome},
+    challenge:crypto.getRandomValues(new Uint8Array(32)),pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+    authenticatorSelection:{residentKey:"required",userVerification:"required"}}});
+  log("Creata: "+nome+", ma il suo identificativo NON è stato salvato, come se la pagina si fosse chiusa. Ricarica la pagina, poi premi 3.");
+}catch(e){log("Errore nella creazione: "+e.name+" "+e.message)}};
+$("b2").onclick=async()=>{const p=leggi(); if(!p||!p.id) return log("Serve l'identificativo: usa la prova 1, non la 1b.");
   if(!PublicKeyCredential.signalUnknownCredential) return log("Questo browser non sa segnalare: va cancellata a mano.");
   try{await PublicKeyCredential.signalUnknownCredential({rpId:rp,credentialId:p.id}); log("Segnale mandato per "+p.nome+". Ricontrolla il Gestore delle password: c'è ancora?");}
   catch(e){log("Errore nel segnale: "+e.name+" "+e.message)}};
@@ -41,7 +50,7 @@ $("b3").onclick=async()=>{const p=leggi(); if(!p) return log("Prima crea la pass
   if(!PublicKeyCredential.signalAllAcceptedCredentials) return log("Questo browser non sa segnalare l'elenco.");
   try{await PublicKeyCredential.signalAllAcceptedCredentials({rpId:rp,userId:p.uid,allAcceptedCredentialIds:[]}); log("Segnale mandato: per "+p.nome+" nessuna passkey è valida. Ricontrolla il Gestore.");}
   catch(e){log("Errore nel segnale: "+e.name+" "+e.message)}};
-$("b4").onclick=async()=>{const p=leggi(); if(!p) return log("Prima crea la passkey (1).");
+$("b4").onclick=async()=>{const p=leggi(); if(!p||!p.id) return log("Prima crea la passkey (1).");
   try{await navigator.credentials.get({publicKey:{rpId:rp,challenge:crypto.getRandomValues(new Uint8Array(32)),
     allowCredentials:[{type:"public-key",id:unb64(p.id)}],userVerification:"required"}}); log("La passkey funziona ancora: non è sparita.");}
   catch(e){log("Accesso non riuscito: "+e.name+". Se il gestore non la propone più, è sparita.")}};
