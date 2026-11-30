@@ -23,7 +23,7 @@
 </head>
 <body>
   <h1>Prova salva e ricarica</h1>
-  <p class="sotto">Passo 2 della nascita: si prova la memoria prima di creare qualunque cosa. Versione 1.</p>
+  <p class="sotto">Passo 2 della nascita: si prova la memoria prima di creare qualunque cosa. Versione 2.</p>
 
   <div class="riquadro">
     <label><input type="checkbox" id="forza" data-testid="forza"> Forza il piano B (salvataggio a mano)</label>
@@ -36,7 +36,7 @@
     <button id="condividi" data-testid="condividi">Salva su File (Condividi)</button>
     <button id="scarica" class="secondario" data-testid="scarica">Scarica</button>
     <p class="sotto" style="margin-top:10px">Poi:</p>
-    <input type="file" id="carica" data-testid="carica" accept=".json,application/json,text/plain">
+    <input type="file" id="carica" data-testid="carica" accept=".txt,text/plain">
   </div>
 
   <div id="esito" class="attesa" data-testid="esito">In attesa</div>
@@ -50,7 +50,8 @@
 (function () {
   'use strict';
 
-  var NOME_FILE = 'tessel-prova.json';
+  var NOME_FILE = 'tessel-prova.txt';
+  var TIPO = 'text/plain';
   var CHIAVE = 'tessel-prova-atteso';
   var reg = document.getElementById('registro');
   var esito = document.getElementById('esito');
@@ -84,7 +85,7 @@
   scrivi('Cartella (showDirectoryPicker): ' + ('showDirectoryPicker' in window ? 'sì' : 'no'));
   scrivi('Condividi (navigator.share): ' + (navigator.share ? 'sì' : 'no'));
   var provaFile = null;
-  try { provaFile = new File(['x'], 'x.json', { type: 'application/json' }); } catch (e) {}
+  try { provaFile = new File(['x'], 'x.txt', { type: TIPO }); } catch (e) {}
   scrivi('Condividi file (canShare): ' + (provaFile && navigator.canShare && navigator.canShare({ files: [provaFile] }) ? 'sì' : 'no'));
   if (leggiAtteso()) {
     scrivi('Trovato un file di prova atteso da questa sessione: puoi ricaricarlo.');
@@ -143,7 +144,7 @@
   function fileDiProva() {
     var testo = leggiAtteso();
     if (!testo) return null;
-    return new File([testo], NOME_FILE, { type: 'application/json' });
+    return new File([testo], NOME_FILE, { type: TIPO });
   }
 
   document.getElementById('condividi').addEventListener('click', async function () {
