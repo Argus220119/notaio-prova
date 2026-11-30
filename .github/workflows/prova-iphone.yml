@@ -1,0 +1,47 @@
+name: Prova iPhone
+
+# Si avvia a mano: scheda Actions, "Prova iPhone", "Run workflow".
+on:
+  workflow_dispatch:
+    inputs:
+      pagina:
+        description: "Pagina da aprire (con eventuali parametri)"
+        default: "prova-salva.html?auto=1"
+
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Quali iPhone finti ci sono
+        run: xcrun simctl list devices available
+
+      - name: Accendi un iPhone finto
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          ios = sorted(k for k in d if 'iOS' in k)
+          scelti = [x for x in d[ios[-1]] if x['name'].startswith('iPhone')]
+          print(scelti[0]['udid'])
+          print(ios[-1] + ' / ' + scelti[0]['name'], file=sys.stderr)
+          ")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Apri la pagina in Safari e fotografa
+        run: |
+          mkdir -p foto
+          xcrun simctl openurl "$UDID" "https://argus220119.github.io/notaio-prova/${{ inputs.pagina }}"
+          sleep 10
+          xcrun simctl io "$UDID" screenshot foto/1-dopo-10-secondi.png
+          sleep 20
+          xcrun simctl io "$UDID" screenshot foto/2-dopo-30-secondi.png
+
+      - name: Consegna le fotografie
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foto-iphone
+          path: foto/
