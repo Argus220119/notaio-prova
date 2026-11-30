@@ -23,7 +23,7 @@
 </head>
 <body>
   <h1>Prova salva e ricarica</h1>
-  <p class="sotto">Passo 2 della nascita: si prova la memoria prima di creare qualunque cosa. Versione 2.</p>
+  <p class="sotto">Passo 2 della nascita: si prova la memoria prima di creare qualunque cosa. Versione 3.</p>
 
   <div class="riquadro">
     <label><input type="checkbox" id="forza" data-testid="forza"> Forza il piano B (salvataggio a mano)</label>
@@ -124,6 +124,12 @@
     document.getElementById('carica').value = '';
     mostraEsito('Piano B: salva il file, poi ricaricalo', 'attesa');
     scrivi('Piano B: file di prova pronto. Salvalo, poi ricaricalo.');
+  }
+
+  // Con ?auto=1 la prova parte da sola (per il simulatore senza mani).
+  if (new URLSearchParams(location.search).get('auto') === '1') {
+    scrivi('Avvio automatico (auto=1).');
+    setTimeout(function () { document.getElementById('inizia').click(); }, 500);
   }
 
   document.getElementById('inizia').addEventListener('click', async function () {
