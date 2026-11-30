@@ -1,0 +1,339 @@
+name: Prova iPhone con i tocchi
+
+# Si avvia a mano: scheda Actions, "Prova iPhone con i tocchi", "Run workflow".
+# Accende un iPhone finto, apre la pagina in Safari e fa i tocchi con un test di Apple (XCUITest):
+# giro 1 salva e ricarica; giro 2 rifà lo stesso per vedere che cosa fa iOS con il doppione.
+on:
+  workflow_dispatch:
+    inputs:
+      pagina:
+        description: "Pagina da aprire (con eventuali parametri)"
+        default: "prova-salva.html?auto=1"
+
+jobs:
+  iphone:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Quale Xcode
+        run: xcodebuild -version
+
+      - name: Installa XcodeGen
+        run: brew install xcodegen
+
+      - name: Accendi un iPhone finto
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          ios = sorted(k for k in d if 'iOS' in k)
+          scelti = [x for x in d[ios[-1]] if x['name'].startswith('iPhone')]
+          print(scelti[0]['udid'])
+          print(ios[-1] + ' / ' + scelti[0]['name'], file=sys.stderr)
+          ")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Scrivi il progetto di prova
+        run: |
+          mkdir -p prova/Ospite prova/ProvaUITests foto
+
+          cat > prova/project.yml <<'FINE_PROGETTO'
+          name: ProvaTessel
+          options:
+            bundleIdPrefix: io.github.argus220119
+            deploymentTarget:
+              iOS: "17.0"
+          settings:
+            base:
+              GENERATE_INFOPLIST_FILE: YES
+              SWIFT_VERSION: "5.0"
+              CODE_SIGN_STYLE: Manual
+              CODE_SIGN_IDENTITY: "-"
+              DEVELOPMENT_TEAM: ""
+          targets:
+            Ospite:
+              type: application
+              platform: iOS
+              sources: [Ospite]
+              settings:
+                base:
+                  INFOPLIST_KEY_UILaunchScreen_Generation: YES
+            ProvaUITests:
+              type: bundle.ui-testing
+              platform: iOS
+              sources: [ProvaUITests]
+              dependencies:
+                - target: Ospite
+          schemes:
+            ProvaTessel:
+              build:
+                targets:
+                  Ospite: all
+                  ProvaUITests: [test]
+              test:
+                targets:
+                  - ProvaUITests
+          FINE_PROGETTO
+
+          cat > prova/Ospite/OspiteApp.swift <<'FINE_OSPITE'
+          import SwiftUI
+
+          // App vuota: serve solo da casa al test, che lavora dentro Safari.
+          @main
+          struct OspiteApp: App {
+              var body: some Scene {
+                  WindowGroup { Text("Ospite della prova") }
+              }
+          }
+          FINE_OSPITE
+
+          cat > prova/ProvaUITests/ProvaSalvaUITests.swift <<'FINE_TEST'
+          import XCTest
+
+          final class ProvaSalvaUITests: XCTestCase {
+
+              let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+              let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+              var registro: [String] = []
+              var numero = 0
+              var cartella = URL(fileURLWithPath: NSTemporaryDirectory())
+
+              override func setUpWithError() throws {
+                  continueAfterFailure = true
+                  if let d = ProcessInfo.processInfo.environment["FOTO_DIR"], !d.isEmpty {
+                      cartella = URL(fileURLWithPath: d)
+                  }
+                  try? FileManager.default.createDirectory(at: cartella, withIntermediateDirectories: true)
+              }
+
+              override func tearDownWithError() throws {
+                  salvaTesto("registro-test.txt", registro.joined(separator: "\n"))
+              }
+
+              // ---------- attrezzi ----------
+
+              func scrivi(_ riga: String) {
+                  let ora = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .medium)
+                  registro.append(ora + "  " + riga)
+                  print("PASSO: " + riga)
+              }
+
+              func salvaTesto(_ nome: String, _ testo: String) {
+                  let url = cartella.appendingPathComponent(nome)
+                  do { try testo.write(to: url, atomically: true, encoding: .utf8) }
+                  catch { print("PASSO: non salvo \(nome): \(error)") }
+              }
+
+              func foto(_ nome: String) {
+                  numero += 1
+                  let schermo = XCUIScreen.main.screenshot()
+                  let allegato = XCTAttachment(screenshot: schermo)
+                  allegato.name = nome
+                  allegato.lifetime = .keepAlways
+                  add(allegato)
+                  let nomeFile = String(format: "%02d-", numero) + nome + ".png"
+                  do { try schermo.pngRepresentation.write(to: cartella.appendingPathComponent(nomeFile)) }
+                  catch { scrivi("foto non salvata: \(error)") }
+                  scrivi("foto " + nomeFile)
+              }
+
+              // L'albero degli elementi: serve a mirare meglio al giro dopo.
+              func albero(_ nome: String) {
+                  salvaTesto("albero-\(numero)-\(nome)-safari.txt", safari.debugDescription)
+                  salvaTesto("albero-\(numero)-\(nome)-springboard.txt", springboard.debugDescription)
+                  scrivi("albero salvato: " + nome)
+              }
+
+              func testoPagina(_ nome: String) {
+                  let testi = safari.webViews.firstMatch.staticTexts.allElementsBoundByIndex.map { $0.label }
+                  salvaTesto("pagina-\(nome).txt", testi.joined(separator: "\n"))
+                  scrivi("testo della pagina salvato: " + nome)
+              }
+
+              func trova(_ etichette: [String], in radici: [XCUIElement], contiene: Bool = false,
+                         attesa: TimeInterval = 8, salta: CGRect? = nil) -> XCUIElement? {
+                  let fine = Date().addingTimeInterval(attesa)
+                  repeat {
+                      for radice in radici {
+                          for e in etichette {
+                              let p = contiene
+                                  ? NSPredicate(format: "label CONTAINS[c] %@", e)
+                                  : NSPredicate(format: "label ==[c] %@", e)
+                              let trovati = radice.descendants(matching: .any).matching(p).allElementsBoundByIndex
+                              for el in trovati where el.exists && el.isHittable {
+                                  if let s = salta, el.frame == s { continue }
+                                  return el
+                              }
+                          }
+                      }
+                      usleep(400_000)
+                  } while Date() < fine
+                  return nil
+              }
+
+              @discardableResult
+              func tocca(_ etichette: [String], in radici: [XCUIElement], contiene: Bool = false,
+                         attesa: TimeInterval = 8, salta: CGRect? = nil, nome: String) -> Bool {
+                  if let el = trova(etichette, in: radici, contiene: contiene, attesa: attesa, salta: salta) {
+                      scrivi("tocco «\(el.label)» (\(nome))")
+                      el.tap()
+                      return true
+                  }
+                  scrivi("NON trovato: \(nome) \(etichette)")
+                  return false
+              }
+
+              func chiudiFumetti() {
+                  let etichette = ["Continue", "Not Now", "Close", "Dismiss", "OK",
+                                   "Continua", "Non ora", "Chiudi"]
+                  for _ in 0..<3 {
+                      if !tocca(etichette, in: [safari, springboard], attesa: 2, nome: "fumetto") { break }
+                      sleep(1)
+                  }
+              }
+
+              // ---------- la prova ----------
+
+              func testSalvaERicarica() throws {
+                  let indirizzo = ProcessInfo.processInfo.environment["PAGINA_URL"]
+                      ?? "https://argus220119.github.io/notaio-prova/prova-salva.html?auto=1"
+                  scrivi("Apro " + indirizzo)
+                  XCUIDevice.shared.system.open(URL(string: indirizzo)!)
+                  if !safari.wait(for: .runningForeground, timeout: 20) {
+                      scrivi("Safari non in primo piano: lo attivo")
+                      safari.activate()
+                  }
+                  sleep(4)
+                  foto("pagina-aperta")
+                  chiudiFumetti()
+                  foto("dopo-fumetti")
+
+                  let ok1 = giro(1)
+                  let ok2 = giro(2)
+                  scrivi("RIASSUNTO: giro 1 " + (ok1 ? "OK" : "NO") + ", giro 2 (doppione) " + (ok2 ? "OK" : "NO"))
+                  testoPagina("fine")
+              }
+
+              func giro(_ n: Int) -> Bool {
+                  scrivi("--- Giro \(n)" + (n == 2 ? " (doppione)" : ""))
+                  let pagina = safari.webViews.firstMatch
+                  let radici: [XCUIElement] = [safari, springboard]
+
+                  if n > 1 {
+                      guard tocca(["Inizia la prova"], in: [pagina], attesa: 10, nome: "inizia") else {
+                          foto("g\(n)-manca-inizia"); albero("g\(n)-inizia"); return false
+                      }
+                      sleep(1)
+                  }
+
+                  // 1) Salva su File
+                  guard tocca(["Salva su File (Condividi)"], in: [pagina], attesa: 20, nome: "salva su file") else {
+                      foto("g\(n)-manca-salva"); albero("g\(n)-salva"); return false
+                  }
+                  sleep(3)
+                  foto("g\(n)-condividi")
+                  let voci = ["Save to Files", "Salva su File", "Salva in File"]
+                  if !tocca(voci, in: radici, attesa: 6, nome: "Save to Files") {
+                      safari.swipeUp()
+                      sleep(1)
+                      guard tocca(voci, in: radici, attesa: 6, nome: "Save to Files, dopo lo scorrimento") else {
+                          foto("g\(n)-manca-save-to-files"); albero("g\(n)-condividi"); return false
+                      }
+                  }
+                  sleep(3)
+                  foto("g\(n)-scegli-cartella")
+                  guard tocca(["Save", "Salva"], in: radici, attesa: 10, nome: "Save") else {
+                      albero("g\(n)-save"); return false
+                  }
+                  sleep(3)
+                  foto("g\(n)-dopo-save")
+
+                  // 2) Il doppione: iOS chiede che cosa fare?
+                  if let avviso = trova(["Replace", "Sostituisci", "Keep Both", "Mantieni entrambi"],
+                                        in: radici, attesa: 4) {
+                      scrivi("DOPPIONE: iOS chiede che cosa fare (\(avviso.label))")
+                      foto("g\(n)-avviso-doppione")
+                      albero("g\(n)-avviso-doppione")
+                      tocca(["Replace", "Sostituisci"], in: radici, attesa: 4, nome: "Replace")
+                      sleep(2)
+                  } else if n > 1 {
+                      scrivi("DOPPIONE: nessuna domanda di iOS")
+                  }
+
+                  // 3) Carica file
+                  guard let ingresso = trova(["Choose File", "Scegli file", "Browse", "No file"],
+                                             in: [pagina], contiene: true, attesa: 10) else {
+                      foto("g\(n)-manca-carica"); albero("g\(n)-carica"); return false
+                  }
+                  let cornice = ingresso.frame
+                  scrivi("tocco «\(ingresso.label)» (carica)")
+                  ingresso.tap()
+                  sleep(3)
+                  foto("g\(n)-dopo-carica")
+                  if trova(["Photo Library", "Take Photo", "Libreria foto"], in: radici, attesa: 2) != nil {
+                      tocca(["Choose File", "Browse", "Scegli file"], in: radici, attesa: 4,
+                            salta: cornice, nome: "menu scegli file")
+                      sleep(3)
+                      foto("g\(n)-sfoglia")
+                  }
+
+                  var file = trova(["tessel-prova"], in: radici, contiene: true, attesa: 5, salta: cornice)
+                  if file == nil {
+                      tocca(["Browse", "Sfoglia"], in: radici, attesa: 3, salta: cornice, nome: "Browse")
+                      sleep(2)
+                      tocca(["On My iPhone", "Sul mio iPhone"], in: radici, attesa: 4, nome: "On My iPhone")
+                      sleep(2)
+                      foto("g\(n)-on-my-iphone")
+                      file = trova(["tessel-prova"], in: radici, contiene: true, attesa: 5, salta: cornice)
+                  }
+                  guard let scelto = file else {
+                      foto("g\(n)-manca-file"); albero("g\(n)-file"); return false
+                  }
+                  scrivi("tocco «\(scelto.label)» (file)")
+                  scelto.tap()
+                  sleep(3)
+                  tocca(["Open", "Apri"], in: radici, attesa: 2, nome: "Open, se serve")
+                  sleep(2)
+
+                  // 4) Esito
+                  foto("g\(n)-esito")
+                  let riuscito = trova(["Piano B riuscito"], in: [pagina], contiene: true, attesa: 8) != nil
+                  scrivi("ESITO giro \(n): " + (riuscito ? "OK" : "NO"))
+                  if !riuscito { albero("g\(n)-esito") }
+                  testoPagina("g\(n)")
+                  return riuscito
+              }
+          }
+          FINE_TEST
+
+          cd prova && xcodegen generate
+
+      - name: Fai i tocchi
+        run: |
+          cd prova
+          TEST_RUNNER_FOTO_DIR="$GITHUB_WORKSPACE/foto" \
+          TEST_RUNNER_PAGINA_URL="https://argus220119.github.io/notaio-prova/${{ inputs.pagina }}" \
+          xcodebuild test \
+            -project ProvaTessel.xcodeproj \
+            -scheme ProvaTessel \
+            -destination "id=$UDID" \
+            -resultBundlePath "$GITHUB_WORKSPACE/risultato.xcresult" \
+            2>&1 | tee "$GITHUB_WORKSPACE/foto/xcodebuild.log" | grep -E "PASSO:|error:|Test Case|TEST (SUCCEEDED|FAILED)" || true
+
+      - name: Ultima fotografia
+        if: always()
+        run: xcrun simctl io "$UDID" screenshot foto/99-ultima.png || true
+
+      - name: Consegna le fotografie
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foto-iphone-tocchi
+          path: |
+            foto/
+            risultato.xcresult
