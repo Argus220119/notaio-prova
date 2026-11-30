@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prova salva e ricarica</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 16px; background: #f6f6f4; color: #1d1d1b; line-height: 1.4; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  p.sotto { margin: 0 0 16px; color: #555; font-size: .9rem; }
+  .riquadro { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  button { font-size: 1.05rem; padding: 12px 16px; border-radius: 8px; border: 1px solid #333; background: #1d1d1b; color: #fff; margin: 4px 6px 4px 0; }
+  button.secondario { background: #fff; color: #1d1d1b; }
+  button:disabled { opacity: .4; }
+  label { display: flex; gap: 8px; align-items: center; font-size: 1rem; }
+  #esito { font-size: 1.4rem; font-weight: 700; padding: 14px; border-radius: 10px; text-align: center; }
+  .attesa { background: #eee; color: #555; }
+  .ok { background: #d9f2dd; color: #145a22; }
+  .no { background: #f8d7d7; color: #7a1414; }
+  #registro { font-family: ui-monospace, monospace; font-size: .8rem; white-space: pre-wrap; background: #222; color: #e8e8e8; padding: 10px; border-radius: 8px; max-height: 40vh; overflow: auto; }
+  .nascosto { display: none; }
+</style>
+</head>
+<body>
+  <h1>Prova salva e ricarica</h1>
+  <p class="sotto">Passo 2 della nascita: si prova la memoria prima di creare qualunque cosa. Versione 1.</p>
+
+  <div class="riquadro">
+    <label><input type="checkbox" id="forza" data-testid="forza"> Forza il piano B (salvataggio a mano)</label>
+    <button id="inizia" data-testid="inizia">Inizia la prova</button>
+  </div>
+
+  <div id="pianoB" class="riquadro nascosto">
+    <strong>Piano B, a mano</strong>
+    <p class="sotto">1) Salva il file di prova. 2) Ricaricalo subito.</p>
+    <button id="condividi" data-testid="condividi">Salva su File (Condividi)</button>
+    <button id="scarica" class="secondario" data-testid="scarica">Scarica</button>
+    <p class="sotto" style="margin-top:10px">Poi:</p>
+    <input type="file" id="carica" data-testid="carica" accept=".json,application/json,text/plain">
+  </div>
+
+  <div id="esito" class="attesa" data-testid="esito">In attesa</div>
+
+  <div class="riquadro">
+    <strong>Registro</strong>
+    <div id="registro" data-testid="registro"></div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  var NOME_FILE = 'tessel-prova.json';
+  var CHIAVE = 'tessel-prova-atteso';
+  var reg = document.getElementById('registro');
+  var esito = document.getElementById('esito');
+
+  function scrivi(riga) {
+    var ora = new Date().toLocaleTimeString('it-IT');
+    reg.textContent += ora + '  ' + riga + '\n';
+    reg.scrollTop = reg.scrollHeight;
+  }
+
+  function mostraEsito(testo, tipo) {
+    esito.textContent = testo;
+    esito.className = tipo;
+  }
+
+  function nuovoContenuto() {
+    var byte = new Uint8Array(16);
+    crypto.getRandomValues(byte);
+    var segno = Array.prototype.map.call(byte, function (b) {
+      return b.toString(16).padStart(2, '0');
+    }).join('');
+    return JSON.stringify({ tipo: 'tessel-prova', segno: segno, creato: new Date().toISOString() });
+  }
+
+  // Il contenuto atteso resta solo nella sessione: se iOS ricarica la pagina dopo il salvataggio, lo ritroviamo.
+  function salvaAtteso(testo) { try { sessionStorage.setItem(CHIAVE, testo); } catch (e) {} }
+  function leggiAtteso() { try { return sessionStorage.getItem(CHIAVE); } catch (e) { return null; } }
+
+  // Ambiente: utile nelle fotografie.
+  scrivi('Browser: ' + navigator.userAgent);
+  scrivi('Cartella (showDirectoryPicker): ' + ('showDirectoryPicker' in window ? 'sì' : 'no'));
+  scrivi('Condividi (navigator.share): ' + (navigator.share ? 'sì' : 'no'));
+  var provaFile = null;
+  try { provaFile = new File(['x'], 'x.json', { type: 'application/json' }); } catch (e) {}
+  scrivi('Condividi file (canShare): ' + (provaFile && navigator.canShare && navigator.canShare({ files: [provaFile] }) ? 'sì' : 'no'));
+  if (leggiAtteso()) {
+    scrivi('Trovato un file di prova atteso da questa sessione: puoi ricaricarlo.');
+    document.getElementById('pianoB').classList.remove('nascosto');
+  }
+
+  // Piano A: la cartella scelta.
+  async function pianoA() {
+    scrivi('Piano A: scegli la cartella.');
+    var cartella = await window.showDirectoryPicker({ mode: 'readwrite' });
+    var testo = nuovoContenuto();
+    var fh = await cartella.getFileHandle(NOME_FILE, { create: true });
+    var w = await fh.createWritable();
+    await w.write(testo);
+    await w.close();
+    scrivi('Scritto ' + NOME_FILE + ' (' + testo.length + ' caratteri).');
+    var riletto = await (await fh.getFile()).text();
+    scrivi('Riletto.');
+    var uguale = riletto === testo;
+    await cartella.removeEntry(NOME_FILE);
+    scrivi('Tolto il file di prova.');
+    if (uguale) {
+      mostraEsito('Piano A riuscito: la cartella funziona', 'ok');
+      scrivi('ESITO: OK, piano A.');
+    } else {
+      mostraEsito('Piano A fallito: il file riletto è diverso', 'no');
+      scrivi('ESITO: NO, contenuto diverso.');
+    }
+  }
+
+  // Piano B: si prepara il file e si mostrano i pulsanti.
+  function pianoB() {
+    var testo = nuovoContenuto();
+    salvaAtteso(testo);
+    document.getElementById('pianoB').classList.remove('nascosto');
+    document.getElementById('carica').value = '';
+    mostraEsito('Piano B: salva il file, poi ricaricalo', 'attesa');
+    scrivi('Piano B: file di prova pronto. Salvalo, poi ricaricalo.');
+  }
+
+  document.getElementById('inizia').addEventListener('click', async function () {
+    var forza = document.getElementById('forza').checked;
+    try {
+      if (!forza && 'showDirectoryPicker' in window) {
+        await pianoA();
+      } else {
+        scrivi(forza ? 'Piano B forzato.' : 'La cartella non si apre in questo browser: piano B.');
+        pianoB();
+      }
+    } catch (e) {
+      mostraEsito('Fermato: ' + (e.name || 'errore'), 'no');
+      scrivi('ERRORE ' + (e.name || '') + ': ' + (e.message || e));
+    }
+  });
+
+  function fileDiProva() {
+    var testo = leggiAtteso();
+    if (!testo) return null;
+    return new File([testo], NOME_FILE, { type: 'application/json' });
+  }
+
+  document.getElementById('condividi').addEventListener('click', async function () {
+    var f = fileDiProva();
+    if (!f) { scrivi('Prima premi «Inizia la prova».'); return; }
+    if (!navigator.share || !navigator.canShare || !navigator.canShare({ files: [f] })) {
+      scrivi('Condividi con file non disponibile qui: usa «Scarica».');
+      return;
+    }
+    try {
+      await navigator.share({ files: [f], title: NOME_FILE });
+      scrivi('Condividi chiuso senza errori (la pagina non sa se il file è stato salvato davvero, né dove).');
+    } catch (e) {
+      scrivi('Condividi: ' + (e.name || '') + ' ' + (e.message || ''));
+    }
+  });
+
+  document.getElementById('scarica').addEventListener('click', function () {
+    var f = fileDiProva();
+    if (!f) { scrivi('Prima premi «Inizia la prova».'); return; }
+    var url = URL.createObjectURL(f);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = NOME_FILE;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    scrivi('Scaricamento avviato.');
+  });
+
+  document.getElementById('carica').addEventListener('change', async function (ev) {
+    var f = ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var atteso = leggiAtteso();
+    scrivi('Caricato: ' + f.name + ' (' + f.size + ' byte).');
+    if (!atteso) {
+      mostraEsito('Manca il file atteso: ricomincia', 'no');
+      scrivi('ESITO: NO, nessun file atteso in questa sessione.');
+      return;
+    }
+    var letto = await f.text();
+    if (letto === atteso) {
+      mostraEsito('Piano B riuscito: salvato e ricaricato', 'ok');
+      scrivi('ESITO: OK, piano B. Il file di prova ora si può buttare.');
+      try { sessionStorage.removeItem(CHIAVE); } catch (e) {}
+    } else {
+      mostraEsito('Piano B fallito: è un altro file', 'no');
+      scrivi('ESITO: NO, il contenuto non coincide (file vecchio o doppione?).');
+    }
+  });
+})();
+</script>
+</body>
+</html>
