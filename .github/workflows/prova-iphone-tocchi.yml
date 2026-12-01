@@ -155,8 +155,12 @@ jobs:
                   scrivi("testo della pagina salvato: " + nome)
               }
 
+              // Versione 2: niente isHittable (con i fogli di sistema dice "no" anche quando l'elemento
+              // è sullo schermo); basta che esista, sia di un tipo ammesso e abbia il centro nello schermo.
               func trova(_ etichette: [String], in radici: [XCUIElement], contiene: Bool = false,
-                         attesa: TimeInterval = 8, salta: CGRect? = nil) -> XCUIElement? {
+                         attesa: TimeInterval = 8, salta: CGRect? = nil,
+                         tipi: [XCUIElement.ElementType]? = nil) -> XCUIElement? {
+                  let schermo = safari.frame
                   let fine = Date().addingTimeInterval(attesa)
                   repeat {
                       for radice in radici {
@@ -165,8 +169,12 @@ jobs:
                                   ? NSPredicate(format: "label CONTAINS[c] %@", e)
                                   : NSPredicate(format: "label ==[c] %@", e)
                               let trovati = radice.descendants(matching: .any).matching(p).allElementsBoundByIndex
-                              for el in trovati where el.exists && el.isHittable {
-                                  if let s = salta, el.frame == s { continue }
+                              for el in trovati where el.exists {
+                                  let f = el.frame
+                                  if f.width <= 0 || f.height <= 0 { continue }
+                                  if !schermo.contains(CGPoint(x: f.midX, y: f.midY)) { continue }
+                                  if let s = salta, f == s { continue }
+                                  if let t = tipi, !t.contains(el.elementType) { continue }
                                   return el
                               }
                           }
@@ -178,8 +186,9 @@ jobs:
 
               @discardableResult
               func tocca(_ etichette: [String], in radici: [XCUIElement], contiene: Bool = false,
-                         attesa: TimeInterval = 8, salta: CGRect? = nil, nome: String) -> Bool {
-                  if let el = trova(etichette, in: radici, contiene: contiene, attesa: attesa, salta: salta) {
+                         attesa: TimeInterval = 8, salta: CGRect? = nil,
+                         tipi: [XCUIElement.ElementType]? = nil, nome: String) -> Bool {
+                  if let el = trova(etichette, in: radici, contiene: contiene, attesa: attesa, salta: salta, tipi: tipi) {
                       scrivi("tocco «\(el.label)» (\(nome))")
                       el.tap()
                       return true
@@ -214,7 +223,9 @@ jobs:
                   foto("dopo-fumetti")
 
                   let ok1 = giro(1)
-                  let ok2 = giro(2)
+                  // Il doppione ha senso solo se il primo giro è andato fino in fondo.
+                  let ok2 = ok1 ? giro(2) : false
+                  if !ok1 { scrivi("Giro 2 saltato: il giro 1 non è arrivato in fondo") }
                   scrivi("RIASSUNTO: giro 1 " + (ok1 ? "OK" : "NO") + ", giro 2 (doppione) " + (ok2 ? "OK" : "NO"))
                   testoPagina("fine")
               }
@@ -235,19 +246,28 @@ jobs:
                   guard tocca(["Salva su File (Condividi)"], in: [pagina], attesa: 20, nome: "salva su file") else {
                       foto("g\(n)-manca-salva"); albero("g\(n)-salva"); return false
                   }
-                  sleep(3)
-                  foto("g\(n)-condividi")
+                  // Il foglio di condivisione si disegna piano: si aspetta la cella, poi ancora un po'.
                   let voci = ["Save to Files", "Salva su File", "Salva in File"]
-                  if !tocca(voci, in: radici, attesa: 6, nome: "Save to Files") {
-                      safari.swipeUp()
-                      sleep(1)
-                      guard tocca(voci, in: radici, attesa: 6, nome: "Save to Files, dopo lo scorrimento") else {
-                          foto("g\(n)-manca-save-to-files"); albero("g\(n)-condividi"); return false
-                      }
+                  guard trova(voci, in: radici, attesa: 15, tipi: [.cell]) != nil else {
+                      foto("g\(n)-manca-save-to-files"); albero("g\(n)-condividi"); return false
                   }
                   sleep(3)
+                  foto("g\(n)-condividi")
+                  // Si tocca e si controlla che si apra la scelta della cartella; se no, si ritocca.
+                  var aperta = false
+                  for prova in 1...3 {
+                      tocca(voci, in: radici, attesa: 5, tipi: [.cell], nome: "Save to Files, tentativo \(prova)")
+                      if trova(["Save", "Salva"], in: radici, attesa: 15, tipi: [.button]) != nil {
+                          aperta = true; break
+                      }
+                  }
+                  guard aperta else {
+                      foto("g\(n)-cartella-non-aperta"); albero("g\(n)-cartella"); return false
+                  }
+                  sleep(2)
                   foto("g\(n)-scegli-cartella")
-                  guard tocca(["Save", "Salva"], in: radici, attesa: 10, nome: "Save") else {
+                  albero("g\(n)-scegli-cartella")
+                  guard tocca(["Save", "Salva"], in: radici, attesa: 10, tipi: [.button], nome: "Save") else {
                       albero("g\(n)-save"); return false
                   }
                   sleep(3)
@@ -282,14 +302,16 @@ jobs:
                       foto("g\(n)-sfoglia")
                   }
 
-                  var file = trova(["tessel-prova"], in: radici, contiene: true, attesa: 5, salta: cornice)
+                  // Solo celle, testi e pulsanti: così non si prende la didascalia del foglio di condivisione.
+                  let tipiFile: [XCUIElement.ElementType] = [.cell, .staticText, .button]
+                  var file = trova(["tessel-prova"], in: radici, contiene: true, attesa: 5, salta: cornice, tipi: tipiFile)
                   if file == nil {
                       tocca(["Browse", "Sfoglia"], in: radici, attesa: 3, salta: cornice, nome: "Browse")
                       sleep(2)
                       tocca(["On My iPhone", "Sul mio iPhone"], in: radici, attesa: 4, nome: "On My iPhone")
                       sleep(2)
                       foto("g\(n)-on-my-iphone")
-                      file = trova(["tessel-prova"], in: radici, contiene: true, attesa: 5, salta: cornice)
+                      file = trova(["tessel-prova"], in: radici, contiene: true, attesa: 5, salta: cornice, tipi: tipiFile)
                   }
                   guard let scelto = file else {
                       foto("g\(n)-manca-file"); albero("g\(n)-file"); return false
