@@ -12,7 +12,7 @@ on:
 
 jobs:
   iphone:
-  runs-on: macos-15-intel
+    runs-on: macos-15-intel
     timeout-minutes: 45
     defaults:
       run:
