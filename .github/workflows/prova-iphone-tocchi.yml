@@ -197,12 +197,39 @@ jobs:
                   return false
               }
 
+              // Versione 3: maiuscole e minuscole contano. Al secondo giro un «close» minuscolo
+              // era il pulsante che chiude la scheda di Safari, e la pagina spariva.
               func chiudiFumetti() {
                   let etichette = ["Continue", "Not Now", "Close", "Dismiss", "OK",
                                    "Continua", "Non ora", "Chiudi"]
-                  for _ in 0..<3 {
-                      if !tocca(etichette, in: [safari, springboard], attesa: 2, nome: "fumetto") { break }
-                      sleep(1)
+                  let fine = Date().addingTimeInterval(3)
+                  repeat {
+                      for e in etichette {
+                          let p = NSPredicate(format: "label == %@", e)
+                          for radice in [safari, springboard] {
+                              let el = radice.buttons.matching(p).firstMatch
+                              if el.exists && el.frame.width > 0 {
+                                  scrivi("tocco «\(el.label)» (fumetto)")
+                                  el.tap()
+                                  return
+                              }
+                          }
+                      }
+                      usleep(400_000)
+                  } while Date() < fine
+                  scrivi("nessun fumetto")
+              }
+
+              // Se la pagina non c'è (scheda chiusa, pagina iniziale), la si riapre.
+              func assicuraPagina(_ indirizzo: String) {
+                  let pagina = safari.webViews.firstMatch
+                  for prova in 1...3 {
+                      if trova(["Inizia la prova"], in: [pagina], attesa: 8) != nil { return }
+                      scrivi("pagina non visibile: la riapro (tentativo \(prova))")
+                      foto("pagina-assente-\(prova)")
+                      XCUIDevice.shared.system.open(URL(string: indirizzo)!)
+                      sleep(5)
+                      chiudiFumetti()
                   }
               }
 
@@ -220,6 +247,8 @@ jobs:
                   sleep(4)
                   foto("pagina-aperta")
                   chiudiFumetti()
+                  sleep(1)
+                  assicuraPagina(indirizzo)
                   foto("dopo-fumetti")
 
                   let ok1 = giro(1)
