@@ -23,7 +23,7 @@
 </head>
 <body>
   <h1>Prova salva e ricarica</h1>
-  <p class="sotto">Passo 2 della nascita: si prova la memoria prima di creare qualunque cosa. Versione 3.</p>
+  <p class="sotto">Passo 2 della nascita: si prova la memoria prima di creare qualunque cosa. Versione 4.</p>
 
   <div class="riquadro">
     <label><input type="checkbox" id="forza" data-testid="forza"> Forza il piano B (salvataggio a mano)</label>
@@ -161,7 +161,8 @@
       return;
     }
     try {
-      await navigator.share({ files: [f], title: NOME_FILE });
+      // Solo il file, senza titolo: con il titolo Safari su iPhone consegna due voci (file e testo).
+      await navigator.share({ files: [f] });
       scrivi('Condividi chiuso senza errori (la pagina non sa se il file è stato salvato davvero, né dove).');
     } catch (e) {
       scrivi('Condividi: ' + (e.name || '') + ' ' + (e.message || ''));
