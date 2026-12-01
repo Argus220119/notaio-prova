@@ -13,7 +13,7 @@ on:
 jobs:
   iphone:
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 75
     defaults:
       run:
         shell: bash
@@ -37,6 +37,14 @@ jobs:
           echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
+          # Sui Mac Intel l'iPhone finto è lento: si accende l'accessibilità (serve ai tocchi)
+          # e lo si lascia scaldare, aprendo Safari una volta, prima del test.
+          xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility AccessibilityEnabled -bool true || true
+          xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ApplicationAccessibilityEnabled -bool true || true
+          xcrun simctl launch "$UDID" com.apple.mobilesafari || true
+          sleep 90
+          xcrun simctl terminate "$UDID" com.apple.mobilesafari || true
+          sleep 10
 
       - name: Scrivi il progetto di prova
         run: |
@@ -367,14 +375,25 @@ jobs:
       - name: Fai i tocchi
         run: |
           cd prova
-          TEST_RUNNER_FOTO_DIR="$GITHUB_WORKSPACE/foto" \
-          TEST_RUNNER_PAGINA_URL="https://argus220119.github.io/notaio-prova/${{ inputs.pagina }}" \
-          xcodebuild test \
-            -project ProvaTessel.xcodeproj \
-            -scheme ProvaTessel \
-            -destination "id=$UDID" \
-            -resultBundlePath "$GITHUB_WORKSPACE/risultato.xcresult" \
-            2>&1 | tee "$GITHUB_WORKSPACE/foto/xcodebuild.log" | grep -E "PASSO:|error:|Test Case|TEST (SUCCEEDED|FAILED)" || true
+          # Fino a tre tentativi, solo se il test non riesce nemmeno a partire (iPhone finto troppo lento).
+          for TENTATIVO in 1 2 3; do
+            echo "Tentativo $TENTATIVO"
+            rm -rf "$GITHUB_WORKSPACE/risultato.xcresult"
+            TEST_RUNNER_FOTO_DIR="$GITHUB_WORKSPACE/foto" \
+            TEST_RUNNER_PAGINA_URL="https://argus220119.github.io/notaio-prova/${{ inputs.pagina }}" \
+            xcodebuild test \
+              -project ProvaTessel.xcodeproj \
+              -scheme ProvaTessel \
+              -destination "id=$UDID" \
+              -resultBundlePath "$GITHUB_WORKSPACE/risultato.xcresult" \
+              > "$GITHUB_WORKSPACE/foto/xcodebuild-$TENTATIVO.log" 2>&1 || true
+            grep -E "PASSO:|error:|Test Case|TEST (SUCCEEDED|FAILED)|failed to initialize" "$GITHUB_WORKSPACE/foto/xcodebuild-$TENTATIVO.log" || true
+            if ! grep -q "failed to initialize for UI testing" "$GITHUB_WORKSPACE/foto/xcodebuild-$TENTATIVO.log"; then
+              break
+            fi
+            echo "Il test non è partito: riprovo fra un minuto"
+            sleep 60
+          done
 
       - name: Ultima fotografia
         if: always()
