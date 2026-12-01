@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita, passi 1 e 2: la pagina e la memoria del browser. Versione 1.</p>
+  <p class="sotto">Costruzione della nascita, passi 1-3: la pagina, la memoria del browser, i messaggi. Versione 2.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -37,6 +37,32 @@
     <p class="sotto">Questi pulsanti nel notaio vero non ci saranno.</p>
     <button id="avanti" class="secondario" data-testid="avanti" disabled>Passo finto avanti</button>
     <button id="svuota" class="secondario" data-testid="svuota">Svuota la memoria</button>
+  </div>
+
+  <div class="riquadro prova">
+    <strong>Solo per la prova: provoca un errore</strong>
+    <p class="sotto">Errori veri: il browser risponde davvero. Nelle finestre della passkey e della cartella premi <b>Annulla</b>.</p>
+    <button id="pkAnnulla" class="secondario" data-testid="pk-annulla">Passkey: avvia e annulla</button>
+    <button id="pkDominio" class="secondario" data-testid="pk-dominio">Passkey: dominio sbagliato</button>
+    <button id="cartAnnulla" class="secondario" data-testid="cart-annulla">Cartella: avvia e annulla</button>
+    <p class="sotto" style="margin-top:12px">Errori simulati: quelli che oggi non si possono provocare a comando.</p>
+    <select id="simulato" data-testid="simulato" style="font-size:1rem;padding:8px;max-width:100%">
+      <option value="memoria|QuotaExceededError">Memoria del browser piena</option>
+      <option value="memoria|InvalidStateError">Memoria del browser che non si apre</option>
+      <option value="memoria|RiletturaDiversa">Memoria: riletto un dato diverso</option>
+      <option value="cartella|TypeError">Browser senza cartella scelta</option>
+      <option value="cartella|NotAllowedError">Cartella: permesso negato</option>
+      <option value="cartella|NoModificationAllowedError">Cartella in sola lettura</option>
+      <option value="passkey|BrowserNonAdatto">Browser senza passkey</option>
+      <option value="passkey|InvalidStateError">Passkey già presente</option>
+      <option value="passkey|NotSupportedError">Passkey del tipo non supportato</option>
+      <option value="prf|PrfAssente">PRF assente</option>
+      <option value="prf|PrfInstabile">PRF che cambia valore</option>
+      <option value="prf|PrfNonApre">PRF che non riapre</option>
+      <option value="passkey|ErroreMaiVisto">Errore mai visto</option>
+    </select>
+    <button id="simula" class="secondario" data-testid="simula">Simula</button>
+    <div id="messaggio" class="attesa" data-testid="messaggio" style="margin-top:12px;padding:12px;border-radius:8px">Qui compare il messaggio per l'Utente.</div>
   </div>
 
   <div class="riquadro">
@@ -133,7 +159,7 @@
     await scriviMem(chiave, valore);
     var riletto = await leggi(chiave);
     if (JSON.stringify(riletto) !== JSON.stringify(valore)) {
-      throw new Error('la memoria ha riletto un valore diverso da quello scritto');
+      throw errore('RiletturaDiversa', 'la memoria ha riletto un valore diverso da quello scritto');
     }
   }
 
@@ -151,18 +177,68 @@
     return Array.prototype.map.call(b, function (x) { return x.toString(16).padStart(2, '0'); }).join('');
   }
 
-  // ---------- Il problema vero ----------
-  function problema(e) {
-    var nome = (e && e.name) || '';
-    var testo = (e && e.message) || String(e);
-    scrivi('ERRORE ' + nome + ': ' + testo);
-    if (typeof indexedDB === 'undefined' || nome === 'InvalidStateError' || nome === 'SecurityError') {
-      mostra('La memoria del browser non si apre. Forse sei in una finestra in incognito, dove la scatola non può nascere.', 'no');
-    } else if (nome === 'QuotaExceededError') {
-      mostra('La memoria del browser è piena: la scatola non può nascere qui.', 'no');
-    } else {
-      mostra('Fermato: la memoria del browser non ha risposto come doveva (' + (nome || testo) + ').', 'no');
+  // ---------- I messaggi: dal nome dell'errore al problema vero ----------
+  // Il comportamento è del pavimento; le parole sono della lingua (qui segnaposto).
+  // Per ogni ambito: nome dell'errore del browser -> codice stabile e testo per l'Utente.
+  // Lo stesso nome può voler dire cose diverse in ambiti diversi (AbortError, NotAllowedError).
+  var MESSAGGI = {
+    memoria: {
+      QuotaExceededError: ['memoria-piena', 'La memoria del browser è piena: la scatola non può nascere qui. Libera spazio o usa un altro browser.'],
+      InvalidStateError: ['memoria-chiusa', 'La memoria del browser non si apre. Succede in una finestra in incognito o se il browser blocca i dati dei siti: la scatola non può nascere qui.'],
+      SecurityError: ['memoria-chiusa', 'La memoria del browser non si apre. Succede in una finestra in incognito o se il browser blocca i dati dei siti: la scatola non può nascere qui.'],
+      UnknownError: ['memoria-guasta', 'La memoria del browser non ha risposto. Chiudi il browser, riaprilo e riprova.'],
+      VersionError: ['memoria-versione', 'La memoria è stata scritta da una versione più nuova del notaio. Ricarica la pagina.'],
+      RiletturaDiversa: ['memoria-rilettura', 'La memoria del browser ha riletto un dato diverso da quello scritto: non è affidabile, la scatola non può nascere qui.']
+    },
+    cartella: {
+      TypeError: ['cartella-assente', 'Questo browser non sa scrivere in una cartella scelta da te. Usa Chrome o Edge.'],
+      AbortError: ['cartella-annullata', 'Non hai scelto una cartella. Senza, la scatola non nasce: riprova quando vuoi.'],
+      NotAllowedError: ['cartella-negata', 'Il browser non ha il permesso di scrivere nella cartella. Riprova e scegli «Consenti».'],
+      NoModificationAllowedError: ['cartella-sola-lettura', 'In questa cartella non si può scrivere. Scegline un\'altra.'],
+      InvalidModificationError: ['cartella-sola-lettura', 'In questa cartella non si può scrivere. Scegline un\'altra.'],
+      SecurityError: ['cartella-protetta', 'Questa cartella è protetta dal sistema. Scegline un\'altra, per esempio in Documenti.'],
+      RiletturaDiversa: ['cartella-rilettura', 'Il file riletto dalla cartella è diverso da quello scritto: la cartella non è affidabile. Scegline un\'altra.']
+    },
+    passkey: {
+      NotAllowedError: ['passkey-non-creata', 'La passkey non è stata creata: hai annullato, è scaduto il tempo, oppure manca il blocco dello schermo. Per la scatola serve un PIN, un\'impronta o il volto.'],
+      AbortError: ['passkey-interrotta', 'La creazione della passkey è stata interrotta. Riprova.'],
+      SecurityError: ['passkey-dominio', 'La pagina non è sul suo indirizzo sicuro: la passkey non può nascere qui. Apri il notaio dal suo indirizzo.'],
+      InvalidStateError: ['passkey-gia-presente', 'Nel tuo gestore delle password c\'è già una passkey per questa scatola.'],
+      NotSupportedError: ['passkey-non-supportata', 'Il tuo dispositivo o il tuo gestore delle password non offre il tipo di passkey che serve.'],
+      ConstraintError: ['passkey-senza-verifica', 'Il dispositivo non può verificare che sei tu: serve un PIN, un\'impronta o il volto.'],
+      BrowserNonAdatto: ['browser-senza-passkey', 'Questo browser non sa creare passkey. Usa un browser aggiornato: Chrome, Edge o Safari.']
+    },
+    prf: {
+      PrfAssente: ['prf-assente', 'Il tuo gestore delle password non offre ciò che serve alla scatola. Usa il Gestore delle password di Google o Password di Apple.'],
+      PrfInstabile: ['prf-instabile', 'Il tuo gestore delle password dà risposte diverse alla stessa domanda: la cassaforte non si riaprirebbe. Usa il Gestore delle password di Google o Password di Apple.'],
+      PrfNonApre: ['prf-non-apre', 'La prova della cassaforte non è riuscita: chiude ma non riapre. Usa il Gestore delle password di Google o Password di Apple.']
     }
+  };
+
+  function errore(nome, testo) {
+    var e = new Error(testo || nome);
+    e.name = nome;
+    return e;
+  }
+
+  // Restituisce codice, testo per l'Utente e dettaglio tecnico per il registro.
+  function traduci(ambito, e) {
+    var nome = (e && e.name) || 'Error';
+    var voce = (MESSAGGI[ambito] || {})[nome];
+    var tecnico = ambito + ' / ' + nome + ': ' + ((e && e.message) || String(e));
+    if (voce) return { codice: voce[0], testo: voce[1], tecnico: tecnico };
+    return {
+      codice: 'non-previsto',
+      testo: 'Fermato da un problema non previsto (' + nome + '). La scatola non è nata e non è rimasto niente: riprova; se si ripete, segnalalo.',
+      tecnico: tecnico
+    };
+  }
+
+  // Errore nel flusso vero: la nascita si ferma e il riquadro dello stato lo dice.
+  function problema(e, ambito) {
+    var t = traduci(ambito || 'memoria', e);
+    scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
+    mostra(t.testo, 'no');
     bCrea.disabled = true;
     bAvanti.disabled = true;
   }
@@ -206,7 +282,7 @@
         }
         await svuotaMem();
         var dopo = await leggi(CHIAVE);
-        if (dopo) throw new Error('la memoria non si è svuotata');
+        if (dopo) throw errore('RiletturaDiversa', 'la memoria non si è svuotata');
         scrivi('Memoria svuotata e riletta: vuota.');
         mostra('Trovata una nascita lasciata a metà (' + nomePasso(stato.passo) +
           ') in una sessione chiusa. Non vale più: la memoria è stata svuotata. Puoi ricominciare.', 'attesa');
@@ -229,7 +305,7 @@
       segnaSessione(stato.id);
       scrivi('Scritto e riletto: segno «in nascita», ' + nomePasso(1) + '.');
       mostraNascita(stato, false);
-    } catch (e) { problema(e); }
+    } catch (e) { problema(e, 'memoria'); }
   });
 
   // ---------- Solo per la prova ----------
@@ -243,7 +319,7 @@
       await scriviERileggi(CHIAVE, stato);
       scrivi('Passo finto: ora ' + nomePasso(stato.passo) + '.');
       mostraNascita(stato, false);
-    } catch (e) { problema(e); }
+    } catch (e) { problema(e, 'memoria'); }
   });
 
   bSvuota.addEventListener('click', async function () {
@@ -252,10 +328,79 @@
       togliSessione();
       scrivi('Memoria svuotata a mano.');
       mostraVuoto();
-    } catch (e) { problema(e); }
+    } catch (e) { problema(e, 'memoria'); }
   });
 
-  apertura().catch(problema);
+  // ---------- Solo per la prova: errori veri e simulati ----------
+  var msg = document.getElementById('messaggio');
+  function mostraMsg(ambito, e) {
+    var t = traduci(ambito, e);
+    scrivi('PROVA [' + t.codice + '] ' + t.tecnico);
+    msg.textContent = t.testo;
+    msg.className = t.codice === 'non-previsto' ? 'no' : 'corso';
+  }
+  function b64url(buf) {
+    var s = '';
+    new Uint8Array(buf).forEach(function (x) { s += String.fromCharCode(x); });
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function casuale(n) { var b = new Uint8Array(n); crypto.getRandomValues(b); return b; }
+
+  function richiestaPasskey(rpId) {
+    var rp = { name: 'Tessel prova' };
+    if (rpId) rp.id = rpId;
+    return {
+      publicKey: {
+        challenge: casuale(32),
+        rp: rp,
+        user: { id: casuale(16), name: 'prova-errore', displayName: 'Prova errore' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        timeout: 60000
+      }
+    };
+  }
+
+  async function provaPasskey(rpId) {
+    msg.textContent = 'Attendo il browser…'; msg.className = 'attesa';
+    try {
+      if (typeof PublicKeyCredential === 'undefined' || !navigator.credentials) {
+        throw errore('BrowserNonAdatto', 'PublicKeyCredential assente');
+      }
+      var cred = await navigator.credentials.create(richiestaPasskey(rpId));
+      // Creata per sbaglio: la si toglie subito, come nella prova della passkey orfana.
+      scrivi('Passkey creata per sbaglio: la segnalo al gestore perché la tolga.');
+      if (PublicKeyCredential.signalUnknownCredential) {
+        await PublicKeyCredential.signalUnknownCredential({ rpId: location.hostname, credentialId: b64url(cred.rawId) });
+        scrivi('Segnale «passkey sconosciuta» mandato.');
+      } else {
+        scrivi('Questo browser non manda il segnale: togli a mano la passkey «prova-errore» dal gestore.');
+      }
+      msg.textContent = 'La passkey è nata (non dovevi confermare): è stata segnalata al gestore perché la tolga.';
+      msg.className = 'corso';
+    } catch (e) { mostraMsg('passkey', e); }
+  }
+
+  document.getElementById('pkAnnulla').addEventListener('click', function () { provaPasskey(null); });
+  document.getElementById('pkDominio').addEventListener('click', function () { provaPasskey('example.com'); });
+
+  document.getElementById('cartAnnulla').addEventListener('click', async function () {
+    msg.textContent = 'Attendo il browser…'; msg.className = 'attesa';
+    try {
+      // Si prova e basta: dove la funzione manca, il browser risponde con un TypeError.
+      var cartella = await window.showDirectoryPicker({ mode: 'readwrite' });
+      scrivi('Cartella scelta (dovevi annullare): «' + cartella.name + '». Non scrivo niente.');
+      msg.textContent = 'Hai scelto una cartella invece di annullare: nessun errore da mostrare.';
+      msg.className = 'attesa';
+    } catch (e) { mostraMsg('cartella', e); }
+  });
+
+  document.getElementById('simula').addEventListener('click', function () {
+    var v = document.getElementById('simulato').value.split('|');
+    mostraMsg(v[0], errore(v[1], 'simulato'));
+  });
+
+  apertura().catch(function (e) { problema(e, 'memoria'); });
 })();
 </script>
 </body>
