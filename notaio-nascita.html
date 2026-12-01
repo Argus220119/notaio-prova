@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notaio · nascita</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 16px; background: #f6f6f4; color: #1d1d1b; line-height: 1.4; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  p.sotto { margin: 0 0 16px; color: #555; font-size: .9rem; }
+  .riquadro { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  button { font-size: 1.05rem; padding: 12px 16px; border-radius: 8px; border: 1px solid #333; background: #1d1d1b; color: #fff; margin: 4px 6px 4px 0; }
+  button.secondario { background: #fff; color: #1d1d1b; }
+  button:disabled { opacity: .4; }
+  #stato { font-size: 1.15rem; font-weight: 600; padding: 14px; border-radius: 10px; }
+  .attesa { background: #eee; color: #444; }
+  .corso { background: #fff3cd; color: #6b4e00; }
+  .ok { background: #d9f2dd; color: #145a22; }
+  .no { background: #f8d7d7; color: #7a1414; }
+  .prova { border-style: dashed; }
+  .prova strong { color: #8a5a00; }
+  #registro { font-family: ui-monospace, monospace; font-size: .8rem; white-space: pre-wrap; background: #222; color: #e8e8e8; padding: 10px; border-radius: 8px; max-height: 40vh; overflow: auto; }
+</style>
+</head>
+<body>
+  <h1>Notaio · nascita</h1>
+  <p class="sotto">Costruzione della nascita, passi 1 e 2: la pagina e la memoria del browser. Versione 1.</p>
+
+  <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
+
+  <div class="riquadro">
+    <button id="crea" data-testid="crea" disabled>Crea la scatola</button>
+  </div>
+
+  <div class="riquadro prova">
+    <strong>Solo per la prova</strong>
+    <p class="sotto">Questi pulsanti nel notaio vero non ci saranno.</p>
+    <button id="avanti" class="secondario" data-testid="avanti" disabled>Passo finto avanti</button>
+    <button id="svuota" class="secondario" data-testid="svuota">Svuota la memoria</button>
+  </div>
+
+  <div class="riquadro">
+    <strong>Registro</strong>
+    <div id="registro" data-testid="registro"></div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- I passi della nascita, nell'ordine deciso ----------
+  var PASSI = [
+    'Informativa e termini',
+    'Cartella scelta',
+    'Preparazione',
+    'Passkey',
+    'Prova della PRF',
+    'Chiavi e cassaforte',
+    'Nascita firmata',
+    'Frase segreta',
+    'Foglio',
+    'Fine'
+  ];
+
+  // ---------- Registro e stato a schermo ----------
+  var reg = document.getElementById('registro');
+  var statoEl = document.getElementById('stato');
+  var bCrea = document.getElementById('crea');
+  var bAvanti = document.getElementById('avanti');
+  var bSvuota = document.getElementById('svuota');
+
+  function scrivi(riga) {
+    var ora = new Date().toLocaleTimeString('it-IT');
+    reg.textContent += ora + '  ' + riga + '\n';
+    reg.scrollTop = reg.scrollHeight;
+  }
+  function mostra(testo, tipo) {
+    statoEl.textContent = testo;
+    statoEl.className = tipo;
+  }
+  function nomePasso(n) { return 'passo ' + n + ', ' + PASSI[n - 1]; }
+
+  // ---------- Memoria del browser (IndexedDB) ----------
+  // Solo ciò che serve alla scatola (pavimento della memoria del browser).
+  var DB = 'tessel-notaio';
+  var SCAFFALE = 'stato';
+  var CHIAVE = 'nascita';
+
+  function apri() {
+    return new Promise(function (ok, ko) {
+      var r;
+      try { r = indexedDB.open(DB, 1); } catch (e) { ko(e); return; }
+      r.onupgradeneeded = function () { r.result.createObjectStore(SCAFFALE); };
+      r.onsuccess = function () { ok(r.result); };
+      r.onerror = function () { ko(r.error); };
+      r.onblocked = function () { ko(new Error('memoria bloccata da un\'altra scheda')); };
+    });
+  }
+
+  async function leggi(chiave) {
+    var db = await apri();
+    return new Promise(function (ok, ko) {
+      var t = db.transaction(SCAFFALE, 'readonly');
+      var q = t.objectStore(SCAFFALE).get(chiave);
+      q.onsuccess = function () { db.close(); ok(q.result); };
+      q.onerror = function () { db.close(); ko(q.error); };
+    });
+  }
+
+  async function scriviMem(chiave, valore) {
+    var db = await apri();
+    return new Promise(function (ok, ko) {
+      var t = db.transaction(SCAFFALE, 'readwrite');
+      t.objectStore(SCAFFALE).put(valore, chiave);
+      t.oncomplete = function () { db.close(); ok(); };
+      t.onerror = function () { db.close(); ko(t.error); };
+      t.onabort = function () { db.close(); ko(t.error || new Error('scrittura annullata')); };
+    });
+  }
+
+  async function svuotaMem() {
+    var db = await apri();
+    return new Promise(function (ok, ko) {
+      var t = db.transaction(SCAFFALE, 'readwrite');
+      t.objectStore(SCAFFALE).clear();
+      t.oncomplete = function () { db.close(); ok(); };
+      t.onerror = function () { db.close(); ko(t.error); };
+    });
+  }
+
+  // Si scrive, si rilegge, si confronta: la regola di ogni scrittura.
+  async function scriviERileggi(chiave, valore) {
+    await scriviMem(chiave, valore);
+    var riletto = await leggi(chiave);
+    if (JSON.stringify(riletto) !== JSON.stringify(valore)) {
+      throw new Error('la memoria ha riletto un valore diverso da quello scritto');
+    }
+  }
+
+  // ---------- La sessione ----------
+  // Regola decisa il 30/11: i passi valgono solo nella stessa sessione.
+  // La sessione vive in sessionStorage: resta se si ricarica la pagina, sparisce se si chiude la scheda.
+  var SESSIONE = 'tessel-sessione-nascita';
+  function sessioneAttuale() { try { return sessionStorage.getItem(SESSIONE); } catch (e) { return null; } }
+  function segnaSessione(id) { try { sessionStorage.setItem(SESSIONE, id); } catch (e) {} }
+  function togliSessione() { try { sessionStorage.removeItem(SESSIONE); } catch (e) {} }
+
+  function nuovoId() {
+    var b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    return Array.prototype.map.call(b, function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  // ---------- Il problema vero ----------
+  function problema(e) {
+    var nome = (e && e.name) || '';
+    var testo = (e && e.message) || String(e);
+    scrivi('ERRORE ' + nome + ': ' + testo);
+    if (typeof indexedDB === 'undefined' || nome === 'InvalidStateError' || nome === 'SecurityError') {
+      mostra('La memoria del browser non si apre. Forse sei in una finestra in incognito, dove la scatola non può nascere.', 'no');
+    } else if (nome === 'QuotaExceededError') {
+      mostra('La memoria del browser è piena: la scatola non può nascere qui.', 'no');
+    } else {
+      mostra('Fermato: la memoria del browser non ha risposto come doveva (' + (nome || testo) + ').', 'no');
+    }
+    bCrea.disabled = true;
+    bAvanti.disabled = true;
+  }
+
+  // ---------- Che cosa si vede ----------
+  function mostraNascita(stato, ripresa) {
+    var testo = (ripresa ? 'Nascita ripresa in questa sessione: ' : 'Nascita in corso: ') +
+      nomePasso(stato.passo) + '.';
+    mostra(testo, 'corso');
+    bCrea.disabled = true;
+    bAvanti.disabled = stato.passo >= PASSI.length;
+  }
+
+  function mostraVuoto() {
+    mostra('Nessuna scatola in questo browser. Premi «Crea la scatola».', 'attesa');
+    bCrea.disabled = false;
+    bAvanti.disabled = true;
+  }
+
+  // ---------- All'apertura ----------
+  async function apertura() {
+    scrivi('Browser: ' + navigator.userAgent);
+    var stato = await leggi(CHIAVE);
+    if (!stato) {
+      scrivi('Memoria vuota.');
+      mostraVuoto();
+      return;
+    }
+    scrivi('Trovato in memoria: segno «' + stato.segno + '», ' + nomePasso(stato.passo) + '.');
+    if (stato.segno === 'in nascita') {
+      if (sessioneAttuale() === stato.id) {
+        scrivi('Stessa sessione: i passi fatti restano validi, si riprende da qui.');
+        mostraNascita(stato, true);
+      } else {
+        // Nascita lasciata a metà da una sessione chiusa: si butta e si ricomincia.
+        scrivi('Sessione chiusa: la nascita a metà non vale più.');
+        if (stato.passo >= 4) {
+          scrivi('Qui il notaio vero manderebbe al gestore il segnale che toglie la passkey (passo 4 già fatto).');
+        } else {
+          scrivi('Nessuna passkey ancora: nessun segnale da mandare.');
+        }
+        await svuotaMem();
+        var dopo = await leggi(CHIAVE);
+        if (dopo) throw new Error('la memoria non si è svuotata');
+        scrivi('Memoria svuotata e riletta: vuota.');
+        mostra('Trovata una nascita lasciata a metà (' + nomePasso(stato.passo) +
+          ') in una sessione chiusa. Non vale più: la memoria è stata svuotata. Puoi ricominciare.', 'attesa');
+        bCrea.disabled = false;
+        bAvanti.disabled = true;
+      }
+      return;
+    }
+    // Il segno «nata» arriverà con il passo della Fine.
+    mostra('In memoria c\'è il segno «' + stato.segno + '»: non previsto in questa versione.', 'no');
+  }
+
+  // ---------- Crea la scatola ----------
+  bCrea.addEventListener('click', async function () {
+    bCrea.disabled = true;
+    try {
+      var adesso = new Date().toISOString();
+      var stato = { segno: 'in nascita', id: nuovoId(), passo: 1, inizio: adesso, aggiornato: adesso };
+      await scriviERileggi(CHIAVE, stato);
+      segnaSessione(stato.id);
+      scrivi('Scritto e riletto: segno «in nascita», ' + nomePasso(1) + '.');
+      mostraNascita(stato, false);
+    } catch (e) { problema(e); }
+  });
+
+  // ---------- Solo per la prova ----------
+  bAvanti.addEventListener('click', async function () {
+    try {
+      var stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'in nascita') { scrivi('Nessuna nascita in corso.'); return; }
+      if (stato.passo >= PASSI.length) return;
+      stato.passo += 1;
+      stato.aggiornato = new Date().toISOString();
+      await scriviERileggi(CHIAVE, stato);
+      scrivi('Passo finto: ora ' + nomePasso(stato.passo) + '.');
+      mostraNascita(stato, false);
+    } catch (e) { problema(e); }
+  });
+
+  bSvuota.addEventListener('click', async function () {
+    try {
+      await svuotaMem();
+      togliSessione();
+      scrivi('Memoria svuotata a mano.');
+      mostraVuoto();
+    } catch (e) { problema(e); }
+  });
+
+  apertura().catch(problema);
+})();
+</script>
+</body>
+</html>
