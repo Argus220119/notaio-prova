@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita, passi 1-3: la pagina, la memoria del browser, i messaggi. Versione 2.</p>
+  <p class="sotto">Costruzione della nascita, passi 1-3bis: la pagina, la memoria del browser, i messaggi, la cartella. Versione 3.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -37,6 +37,7 @@
     <p class="sotto">Questi pulsanti nel notaio vero non ci saranno.</p>
     <button id="avanti" class="secondario" data-testid="avanti" disabled>Passo finto avanti</button>
     <button id="svuota" class="secondario" data-testid="svuota">Svuota la memoria</button>
+    <button id="permesso" class="secondario" data-testid="permesso">Cartella: controlla il permesso</button>
   </div>
 
   <div class="riquadro prova">
@@ -53,6 +54,7 @@
       <option value="cartella|TypeError">Browser senza cartella scelta</option>
       <option value="cartella|NotAllowedError">Cartella: permesso negato</option>
       <option value="cartella|NoModificationAllowedError">Cartella in sola lettura</option>
+      <option value="cartella|NonTolta">Cartella: file di prova non tolto</option>
       <option value="passkey|BrowserNonAdatto">Browser senza passkey</option>
       <option value="passkey|InvalidStateError">Passkey già presente</option>
       <option value="passkey|NotSupportedError">Passkey del tipo non supportato</option>
@@ -111,6 +113,7 @@
   var DB = 'tessel-notaio';
   var SCAFFALE = 'stato';
   var CHIAVE = 'nascita';
+  var CARTELLA = 'cartella';   // il riferimento alla cartella scelta, da riusare alla Fine nella stessa sessione
 
   function apri() {
     return new Promise(function (ok, ko) {
@@ -197,7 +200,9 @@
       NoModificationAllowedError: ['cartella-sola-lettura', 'In questa cartella non si può scrivere. Scegline un\'altra.'],
       InvalidModificationError: ['cartella-sola-lettura', 'In questa cartella non si può scrivere. Scegline un\'altra.'],
       SecurityError: ['cartella-protetta', 'Questa cartella è protetta dal sistema. Scegline un\'altra, per esempio in Documenti.'],
-      RiletturaDiversa: ['cartella-rilettura', 'Il file riletto dalla cartella è diverso da quello scritto: la cartella non è affidabile. Scegline un\'altra.']
+      RiletturaDiversa: ['cartella-rilettura', 'Il file riletto dalla cartella è diverso da quello scritto: la cartella non è affidabile. Scegline un\'altra.'],
+      NonTolta: ['cartella-non-tolta', 'Nella cartella è rimasto un file di prova che il notaio non è riuscito a togliere (si chiama tessel-prova-…). Toglilo tu e riprova, oppure scegli un\'altra cartella.'],
+      NotFoundError: ['cartella-sparita', 'La cartella non si trova più: forse è stata spostata o cancellata. Scegline un\'altra.']
     },
     passkey: {
       NotAllowedError: ['passkey-non-creata', 'La passkey non è stata creata: hai annullato, è scaduto il tempo, oppure manca il blocco dello schermo. Per la scatola serve un PIN, un\'impronta o il volto.'],
@@ -239,7 +244,8 @@
     var t = traduci(ambito || 'memoria', e);
     scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
     mostra(t.testo, 'no');
-    bCrea.disabled = true;
+    // Se è la cartella, l'Utente può riprovare subito; se è la memoria del browser, no.
+    bCrea.disabled = (ambito !== 'cartella');
     bAvanti.disabled = true;
   }
 
@@ -250,6 +256,7 @@
     mostra(testo, 'corso');
     bCrea.disabled = true;
     bAvanti.disabled = stato.passo >= PASSI.length;
+    if (stato.cartella) scrivi('Cartella della memoria: «' + stato.cartella + '».');
   }
 
   function mostraVuoto() {
@@ -263,6 +270,8 @@
     scrivi('Browser: ' + navigator.userAgent);
     var stato = await leggi(CHIAVE);
     if (!stato) {
+      // Pulizia: un riferimento alla cartella senza stato è un avanzo di una nascita interrotta.
+      await svuotaMem();
       scrivi('Memoria vuota.');
       mostraVuoto();
       return;
@@ -295,17 +304,62 @@
     mostra('In memoria c\'è il segno «' + stato.segno + '»: non previsto in questa versione.', 'no');
   }
 
+  // ---------- Passo 2: la cartella scelta ----------
+  // Si prova e basta: dove la funzione manca, il browser risponde con un TypeError.
+  // Si scrive un file di prova, si rilegge, si confronta, si toglie e si controlla che non ci sia più.
+  async function provaCartella(cartella) {
+    var nome = 'tessel-prova-' + nuovoId().slice(0, 8) + '.txt';
+    var contenuto = 'Prova del notaio di Tessel, ' + new Date().toISOString() + '\n' + nuovoId() +
+      '\nQuesto file si può buttare.\n';
+    var fh = await cartella.getFileHandle(nome, { create: true });
+    var w = await fh.createWritable();
+    await w.write(contenuto);
+    await w.close();
+    scrivi('Scritto il file di prova «' + nome + '».');
+    var letto = await (await fh.getFile()).text();
+    if (letto !== contenuto) {
+      try { await cartella.removeEntry(nome); } catch (x) {}
+      throw errore('RiletturaDiversa', 'il file riletto è diverso da quello scritto');
+    }
+    scrivi('Riletto e confrontato: uguale.');
+    try { await cartella.removeEntry(nome); }
+    catch (x) { throw errore('NonTolta', 'removeEntry: ' + x.name + ' ' + x.message); }
+    var ancora = true;
+    try { await cartella.getFileHandle(nome); }
+    catch (x) { if (x.name === 'NotFoundError') ancora = false; else throw x; }
+    if (ancora) throw errore('NonTolta', 'dopo removeEntry il file c\'è ancora');
+    scrivi('Tolto, e controllato: nella cartella non c\'è più.');
+  }
+
   // ---------- Crea la scatola ----------
   bCrea.addEventListener('click', async function () {
     bCrea.disabled = true;
+    mostra('Scegli la cartella dove vivrà la memoria della scatola.', 'corso');
+    var cartella;
+    // Il selettore si apre subito: il browser lo concede solo come risposta diretta al tocco.
     try {
+      cartella = await window.showDirectoryPicker({ mode: 'readwrite' });
+      scrivi('Cartella scelta: «' + cartella.name + '».');
+      await provaCartella(cartella);
+    } catch (e) { problema(e, 'cartella'); return; }
+    // Solo ora, a prova riuscita, si scrive nella memoria del browser.
+    try {
+      await scriviMem(CARTELLA, cartella);
+      var riletta = await leggi(CARTELLA);
+      if (!riletta || !(await riletta.isSameEntry(cartella))) {
+        throw errore('RiletturaDiversa', 'il riferimento alla cartella non si rilegge uguale');
+      }
+      scrivi('Riferimento alla cartella scritto e riletto.');
       var adesso = new Date().toISOString();
-      var stato = { segno: 'in nascita', id: nuovoId(), passo: 1, inizio: adesso, aggiornato: adesso };
+      var stato = { segno: 'in nascita', id: nuovoId(), passo: 3, cartella: cartella.name, inizio: adesso, aggiornato: adesso };
       await scriviERileggi(CHIAVE, stato);
       segnaSessione(stato.id);
-      scrivi('Scritto e riletto: segno «in nascita», ' + nomePasso(1) + '.');
+      scrivi('Scritto e riletto: segno «in nascita», passo 2 fatto, ora ' + nomePasso(3) + '.');
       mostraNascita(stato, false);
-    } catch (e) { problema(e, 'memoria'); }
+    } catch (e) {
+      try { await svuotaMem(); } catch (x) {}
+      problema(e, 'memoria');
+    }
   });
 
   // ---------- Solo per la prova ----------
@@ -320,6 +374,15 @@
       scrivi('Passo finto: ora ' + nomePasso(stato.passo) + '.');
       mostraNascita(stato, false);
     } catch (e) { problema(e, 'memoria'); }
+  });
+
+  document.getElementById('permesso').addEventListener('click', async function () {
+    try {
+      var h = await leggi(CARTELLA);
+      if (!h) { scrivi('Nessuna cartella in memoria.'); return; }
+      var p = await h.queryPermission({ mode: 'readwrite' });
+      scrivi('Cartella in memoria: «' + h.name + '», permesso: ' + p + '.');
+    } catch (e) { scrivi('Controllo del permesso: ' + e.name + ' ' + e.message); }
   });
 
   bSvuota.addEventListener('click', async function () {
