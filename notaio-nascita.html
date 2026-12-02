@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita, passi 1-3bis: la pagina, la memoria del browser, i messaggi, la cartella. Versione 3.</p>
+  <p class="sotto">Costruzione della nascita, passi 1-3ter: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano. Versione 4.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -32,8 +32,20 @@
     <button id="crea" data-testid="crea" disabled>Crea la scatola</button>
   </div>
 
+  <div id="amano" class="riquadro" data-testid="amano" style="display:none">
+    <strong>Questo browser non scrive in una cartella scelta da te</strong>
+    <p>Con Chrome o Edge, su PC, Mac e Android, la memoria della scatola si salva da sola: se puoi, apri questa pagina lì.</p>
+    <p>Su iPhone e iPad, o se vuoi restare qui, la memoria si salva con un tocco, come un documento. Proviamolo adesso:</p>
+    <p><b>1.</b> Salva il file di prova. Su iPhone e Android: «Salva», poi «Salva su File» (o una cartella) e scegli dove. Sul computer: «Scarica».</p>
+    <button id="amSalva" data-testid="am-salva">Salva</button>
+    <button id="amScarica" class="secondario" data-testid="am-scarica">Scarica</button>
+    <p><b>2.</b> Ricarica subito lo stesso file: così il notaio sa che è stato salvato davvero.</p>
+    <input id="amCarica" type="file" data-testid="am-carica" style="font-size:1rem">
+  </div>
+
   <div class="riquadro prova">
     <strong>Solo per la prova</strong>
+    <p><label><input type="checkbox" id="finto" data-testid="finto"> Fingi che la cartella manchi (passo 3ter)</label></p>
     <p class="sotto">Questi pulsanti nel notaio vero non ci saranno.</p>
     <button id="avanti" class="secondario" data-testid="avanti" disabled>Passo finto avanti</button>
     <button id="svuota" class="secondario" data-testid="svuota">Svuota la memoria</button>
@@ -202,6 +214,7 @@
       SecurityError: ['cartella-protetta', 'Questa cartella è protetta dal sistema. Scegline un\'altra, per esempio in Documenti.'],
       RiletturaDiversa: ['cartella-rilettura', 'Il file riletto dalla cartella è diverso da quello scritto: la cartella non è affidabile. Scegline un\'altra.'],
       NonTolta: ['cartella-non-tolta', 'Nella cartella è rimasto un file di prova che il notaio non è riuscito a togliere (si chiama tessel-prova-…). Toglilo tu e riprova, oppure scegli un\'altra cartella.'],
+      FunzioneAssente: ['cartella-assente', 'Questo browser non sa scrivere in una cartella scelta da te.'],
       NotFoundError: ['cartella-sparita', 'La cartella non si trova più: forse è stata spostata o cancellata. Scegline un\'altra.']
     },
     passkey: {
@@ -212,6 +225,13 @@
       NotSupportedError: ['passkey-non-supportata', 'Il tuo dispositivo o il tuo gestore delle password non offre il tipo di passkey che serve.'],
       ConstraintError: ['passkey-senza-verifica', 'Il dispositivo non può verificare che sei tu: serve un PIN, un\'impronta o il volto.'],
       BrowserNonAdatto: ['browser-senza-passkey', 'Questo browser non sa creare passkey. Usa un browser aggiornato: Chrome, Edge o Safari.']
+    },
+    amano: {
+      AbortError: ['amano-annullato', 'Il salvataggio è stato annullato. Riprova con «Salva», oppure usa «Scarica».'],
+      NotAllowedError: ['amano-rifiutato', 'Il browser non lascia condividere il file. Usa «Scarica».'],
+      NessunFile: ['amano-nessun-file', 'Non hai scelto nessun file. Ricarica il file di prova che hai appena salvato.'],
+      FileDiverso: ['amano-file-diverso', 'Il file caricato non è quello appena preparato (forse una copia vecchia). Ricarica il file appena salvato: a volte il telefono gli aggiunge «(1)» al nome.'],
+      NonLetto: ['amano-non-letto', 'Il file scelto non si legge. Riprova a salvarlo e a ricaricarlo.']
     },
     prf: {
       PrfAssente: ['prf-assente', 'Il tuo gestore delle password non offre ciò che serve alla scatola. Usa il Gestore delle password di Google o Password di Apple.'],
@@ -256,7 +276,8 @@
     mostra(testo, 'corso');
     bCrea.disabled = true;
     bAvanti.disabled = stato.passo >= PASSI.length;
-    if (stato.cartella) scrivi('Cartella della memoria: «' + stato.cartella + '».');
+    if (stato.memoria === 'a mano') scrivi('Memoria: provata a mano.');
+    else if (stato.cartella) scrivi('Cartella della memoria: «' + stato.cartella + '».');
   }
 
   function mostraVuoto() {
@@ -338,7 +359,20 @@
     var cartella;
     // Il selettore si apre subito: il browser lo concede solo come risposta diretta al tocco.
     try {
+      if (document.getElementById('finto').checked) {
+        throw errore('TypeError', 'finto: window.showDirectoryPicker is not a function');
+      }
       cartella = await window.showDirectoryPicker({ mode: 'readwrite' });
+    } catch (e) {
+      // Dove la funzione manca, la memoria si prova a mano (deciso 2/12): stesso passo, altro mezzo.
+      if (e && e.name === 'TypeError') {
+        scrivi('Cartella scelta: funzione assente (' + e.message + '). Si passa alla prova a mano.');
+        avviaAMano();
+        return;
+      }
+      problema(e, 'cartella'); return;
+    }
+    try {
       scrivi('Cartella scelta: «' + cartella.name + '».');
       await provaCartella(cartella);
     } catch (e) { problema(e, 'cartella'); return; }
@@ -351,13 +385,91 @@
       }
       scrivi('Riferimento alla cartella scritto e riletto.');
       var adesso = new Date().toISOString();
-      var stato = { segno: 'in nascita', id: nuovoId(), passo: 3, cartella: cartella.name, inizio: adesso, aggiornato: adesso };
+      var stato = { segno: 'in nascita', id: nuovoId(), passo: 3, memoria: 'cartella', cartella: cartella.name, inizio: adesso, aggiornato: adesso };
       await scriviERileggi(CHIAVE, stato);
       segnaSessione(stato.id);
       scrivi('Scritto e riletto: segno «in nascita», passo 2 fatto, ora ' + nomePasso(3) + '.');
       mostraNascita(stato, false);
     } catch (e) {
       try { await svuotaMem(); } catch (x) {}
+      problema(e, 'memoria');
+    }
+  });
+
+  // ---------- Passo 2 dove la cartella manca: la prova a mano (3ter) ----------
+  var amBox = document.getElementById('amano');
+  var amIn = document.getElementById('amCarica');
+  var am = null;   // { nome, contenuto, file }
+
+  function avviaAMano() {
+    var id = nuovoId();
+    var nome = 'tessel-prova-' + id.slice(0, 8) + '.txt';
+    var contenuto = 'Prova del notaio di Tessel, ' + new Date().toISOString() + '\n' + id +
+      '\nQuesto file si può buttare.\n';
+    am = { nome: nome, contenuto: contenuto,
+           file: new File([contenuto], nome, { type: 'text/plain' }) };
+    amIn.value = '';
+    amBox.style.display = '';
+    mostra('La cartella non si apre qui: prova a mano della memoria.', 'corso');
+    scrivi('Preparato il file di prova «' + nome + '».');
+  }
+  function chiudiAMano() { amBox.style.display = 'none'; am = null; }
+
+  // Solo il file, senza titolo: con un titolo la condivisione consegna due voci (fatto del 1/12).
+  document.getElementById('amSalva').addEventListener('click', async function () {
+    if (!am) return;
+    try {
+      if (!navigator.share) throw errore('NotAllowedError', 'navigator.share assente');
+      await navigator.share({ files: [am.file] });
+      scrivi('Condivisione chiusa senza errori (la pagina non sa se e dove il file è stato salvato).');
+    } catch (e) {
+      var t = traduci('amano', e);
+      scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
+      mostra(t.testo, 'no');
+    }
+  });
+
+  document.getElementById('amScarica').addEventListener('click', function () {
+    if (!am) return;
+    var url = URL.createObjectURL(am.file);
+    var a = document.createElement('a');
+    a.href = url; a.download = am.nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    scrivi('Scaricamento avviato (la pagina non sa se e dove il file è stato salvato).');
+  });
+
+  amIn.addEventListener('change', async function () {
+    if (!am) return;
+    var f = amIn.files && amIn.files[0];
+    try {
+      if (!f) throw errore('NessunFile', 'nessun file scelto');
+      scrivi('Caricato «' + f.name + '», ' + f.size + ' byte.');
+      var letto;
+      try { letto = await f.text(); } catch (x) { throw errore('NonLetto', x.name + ' ' + x.message); }
+      if (letto !== am.contenuto) throw errore('FileDiverso', 'contenuto diverso da quello preparato');
+      scrivi('Confrontato: è il file appena preparato.');
+    } catch (e) {
+      amIn.value = '';
+      var t = traduci('amano', e);
+      scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
+      mostra(t.testo, 'no');
+      return;
+    }
+    // Prova riuscita: solo ora si scrive nella memoria del browser.
+    try {
+      var adesso = new Date().toISOString();
+      var stato = { segno: 'in nascita', id: nuovoId(), passo: 3, memoria: 'a mano', inizio: adesso, aggiornato: adesso };
+      await scriviERileggi(CHIAVE, stato);
+      segnaSessione(stato.id);
+      var nome = am.nome;
+      chiudiAMano();
+      scrivi('Scritto e riletto: segno «in nascita», passo 2 fatto a mano, ora ' + nomePasso(3) + '.');
+      mostraNascita(stato, false);
+      statoEl.textContent += ' Il file di prova «' + nome + '» non serve più: puoi buttarlo.';
+    } catch (e) {
+      try { await svuotaMem(); } catch (x) {}
+      chiudiAMano();
       problema(e, 'memoria');
     }
   });
@@ -389,6 +501,7 @@
     try {
       await svuotaMem();
       togliSessione();
+      chiudiAMano();
       scrivi('Memoria svuotata a mano.');
       mostraVuoto();
     } catch (e) { problema(e, 'memoria'); }
