@@ -24,14 +24,15 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita, passi 1-6: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF. Versione 7.</p>
+  <p class="sotto">Costruzione della nascita, passi 1-7: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata. Versione 9.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
   <div class="riquadro">
     <button id="crea" data-testid="crea" disabled>Crea la scatola</button>
     <button id="creaPk" data-testid="crea-pk" style="display:none">Crea la passkey</button>
-    <button id="provaPrf" data-testid="prova-prf" style="display:none">Prova la cassaforte</button>
+    <button id="provaPrf" data-testid="prova-prf" style="display:none">Conferma: cassaforte e Nascita</button>
+    <button id="rifaiNascita" data-testid="rifai-nascita" style="display:none">Rifai la Nascita</button>
   </div>
 
   <div id="amano" class="riquadro" data-testid="amano" style="display:none">
@@ -49,6 +50,11 @@
     <strong>Solo per la prova</strong>
     <p><label><input type="checkbox" id="finto" data-testid="finto"> Fingi che la cartella manchi (passo 3ter)</label></p>
     <p><label><input type="checkbox" id="fermati" data-testid="fermati"> Fermati prima della preparazione (prova della ripresa)</label></p>
+    <p><label><input type="checkbox" id="tieni" data-testid="tieni"> Tieni la nascita anche a scheda chiusa, dal passo 7 (prova della cassaforte)</label></p>
+    <button id="riapri" class="secondario" data-testid="riapri" disabled>Cassaforte: riapri con la passkey</button>
+    <p><label><input type="checkbox" id="altera" data-testid="altera"> Altera un byte della Nascita (solo per «verifica di nuovo»)</label></p>
+    <button id="mostraNascitaBtn" class="secondario" data-testid="mostra-nascita" disabled>Mostra la Nascita</button>
+    <button id="verificaNascita" class="secondario" data-testid="verifica-nascita" disabled>Nascita: verifica di nuovo</button>
     <p class="sotto">Questi pulsanti nel notaio vero non ci saranno.</p>
     <button id="avanti" class="secondario" data-testid="avanti" disabled>Passo finto avanti</button>
     <button id="svuota" class="secondario" data-testid="svuota">Svuota la memoria</button>
@@ -76,6 +82,12 @@
       <option value="prf|PrfAssente">PRF assente</option>
       <option value="prf|PrfInstabile">PRF che cambia valore</option>
       <option value="prf|PrfNonApre">PRF che non riapre</option>
+      <option value="cassaforte|NotSupportedError">Browser senza X25519</option>
+      <option value="cassaforte|CoppiaInstabile">Coppia che cambia</option>
+      <option value="cassaforte|CassaforteNonApre">Cassaforte che non riapre</option>
+      <option value="nascita|RecuperoNonFirma">Chiave di recupero che non firma</option>
+      <option value="nascita|FirmaNonTorna">Nascita: firma che non torna</option>
+      <option value="nascita|NascitaDiversa">Nascita diversa dai dati della scatola</option>
       <option value="passkey|ErroreMaiVisto">Errore mai visto</option>
     </select>
     <button id="simula" class="secondario" data-testid="simula">Simula</button>
@@ -239,7 +251,7 @@
       NonLetto: ['amano-non-letto', 'Il file scelto non si legge. Riprova a salvarlo e a ricaricarlo.']
     },
     conferma: {
-      NotAllowedError: ['conferma-mancata', 'Non hai confermato con la passkey: hai annullato o è scaduto il tempo. Riprova con «Prova la cassaforte».'],
+      NotAllowedError: ['conferma-mancata', 'Non hai confermato con la passkey: hai annullato o è scaduto il tempo. Riprova con «Conferma: cassaforte e Nascita».'],
       AbortError: ['conferma-interrotta', 'La conferma con la passkey è stata interrotta. Riprova.'],
       SecurityError: ['passkey-dominio', 'La pagina non è sul suo indirizzo sicuro. Apri il notaio dal suo indirizzo.']
     },
@@ -247,6 +259,20 @@
       PrfAssente: ['prf-assente', 'Il tuo gestore delle password non offre ciò che serve alla scatola. Usa il Gestore delle password di Google o Password di Apple.'],
       PrfInstabile: ['prf-instabile', 'Il tuo gestore delle password dà risposte diverse alla stessa domanda: la cassaforte non si riaprirebbe. Usa il Gestore delle password di Google o Password di Apple.'],
       PrfNonApre: ['prf-non-apre', 'La prova della cassaforte non è riuscita: chiude ma non riapre. Usa il Gestore delle password di Google o Password di Apple.']
+    },
+    cassaforte: {
+      NotSupportedError: ['coppia-non-supportata', 'Questo browser non sa fare la cifratura che serve alla scatola. Aggiornalo, oppure usa Chrome, Edge, Safari o Firefox recenti.'],
+      DataError: ['coppia-non-riesce', 'Il browser non è riuscito a preparare le chiavi della scatola. Aggiornalo e riprova.'],
+      CoppiaNonRiesce: ['coppia-non-riesce', 'Il browser non è riuscito a preparare le chiavi della scatola. Aggiornalo e riprova.'],
+      CoppiaInstabile: ['coppia-instabile', 'Il browser ha preparato due volte chiavi diverse dalla stessa origine: non è affidabile, la scatola non può nascere qui.'],
+      CoppiaNonTorna: ['coppia-non-torna', 'Le due metà della coppia di cifratura non combaciano: la scatola non può nascere qui. Riprova; se si ripete, usa un altro browser.'],
+      CassaforteNonApre: ['cassaforte-non-apre', 'La cassaforte si è chiusa ma non si riapre: la scatola non può nascere qui. Riprova; se si ripete, usa un altro browser.']
+    },
+    nascita: {
+      NotSupportedError: ['recupero-non-supportato', 'Questo browser non sa preparare la chiave di recupero. Aggiornalo, oppure usa Chrome, Edge, Safari o Firefox recenti.'],
+      RecuperoNonFirma: ['recupero-non-firma', 'La chiave di recupero appena preparata non firma come dovrebbe: la scatola non può nascere qui. Riprova; se si ripete, usa un altro browser.'],
+      FirmaNonTorna: ['nascita-firma-non-torna', 'La firma della Nascita non torna: la scatola non può nascere qui. Riprova; se si ripete, usa un altro browser o un altro gestore delle password.'],
+      NascitaDiversa: ['nascita-diversa', 'La Nascita riletta non corrisponde ai dati della scatola: la scatola non può nascere qui. Riprova.']
     }
   };
 
@@ -278,6 +304,7 @@
     bCrea.disabled = (ambito !== 'cartella');
     bPk.style.display = 'none';
     bPrf.style.display = 'none';
+    bRifai.style.display = 'none';
     bAvanti.disabled = true;
   }
 
@@ -287,16 +314,30 @@
       nomePasso(stato.passo) + '.' + (stato.nome ? ' Nome della scatola: «' + stato.nome + '».' : '');
     mostra(testo, 'corso');
     bCrea.disabled = true;
-    // Il passo finto non salta la passkey: dal passo 4 si va avanti solo creandola.
-    bAvanti.disabled = stato.passo >= PASSI.length || stato.passo === 4 || stato.passo === 5;
+    // Il passo finto non salta passkey, PRF, cassaforte e Nascita: dal passo 4 al 7 si va avanti solo facendoli.
+    bAvanti.disabled = stato.passo >= PASSI.length || (stato.passo >= 4 && stato.passo <= 7);
     var serve = stato.passo === 4 && !stato.credenziale;
     bPk.style.display = serve ? '' : 'none';
     bPk.disabled = !serve;
-    var servePrf = stato.passo === 5 && !!stato.credenziale;
+    // Passi 5 e 6 insieme: la prova della PRF chiude anche la cassaforte (deciso 2/12).
+    var servePrf = (stato.passo === 5 || stato.passo === 6) && !!stato.credenziale;
     bPrf.style.display = servePrf ? '' : 'none';
     bPrf.disabled = !servePrf;
+    bRiapri.disabled = !stato.cassaforte;
+    // Nascita da rifare: la cassaforte c'è, la Nascita no (pagina ricaricata dopo la firma, deciso candidato 2/12).
+    var serveRifai = stato.passo === 7 && !!stato.cassaforte && !stato.nascita;
+    bRifai.style.display = serveRifai ? '' : 'none';
+    bRifai.disabled = !serveRifai;
+    bMostraN.disabled = !stato.nascita;
+    bVerificaN.disabled = !stato.nascita;
+    if (stato.nascita) {
+      testo += ' Nascita firmata e verificata.';
+      mostra(testo, 'corso');
+    }
+    if (ripresa && stato.nascita) scrivi('Nascita in memoria: ' + daB64url(stato.nascita.testo).length + ' byte di testo, busta conservata.');
     if (ripresa && stato.nome) scrivi('Nome: «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '.');
     if (ripresa && stato.credenziale) scrivi('Passkey: identificativo ' + stato.credenziale + ', dominio ' + stato.dominio + '.');
+    if (ripresa && stato.cassaforte) scrivi('Cassaforte in memoria (versione ' + stato.cassaforte.versione + '); chiave pubblica di cifratura ' + stato.cifraturaPubblica + '.');
     if (stato.memoria === 'a mano') scrivi('Memoria: provata a mano.');
     else if (stato.cartella) scrivi('Cartella della memoria: «' + stato.cartella + '».');
   }
@@ -305,9 +346,26 @@
     mostra('Nessuna scatola in questo browser. Premi «Crea la scatola».', 'attesa');
     bPk.style.display = 'none';
     bPrf.style.display = 'none';
+    bRifai.style.display = 'none';
+    bRiapri.disabled = true;
+    bMostraN.disabled = true;
+    bVerificaN.disabled = true;
     bCrea.disabled = false;
     bAvanti.disabled = true;
   }
+
+  // ---------- Solo per la prova: tenere la nascita a scheda chiusa ----------
+  // La regola vera butta la nascita quando la sessione si chiude. Per provare la riapertura
+  // della cassaforte dopo la chiusura del browser, questa spunta la tiene, solo dal passo 7.
+  // Sta in localStorage solo nella pagina di prova: nel notaio vero non ci sarà.
+  var TIENI = 'tessel-prova-tieni';
+  var cTieni = document.getElementById('tieni');
+  function provaTieni() { try { return localStorage.getItem(TIENI) === '1'; } catch (e) { return false; } }
+  try { cTieni.checked = provaTieni(); } catch (e) {}
+  cTieni.addEventListener('change', function () {
+    try { if (cTieni.checked) localStorage.setItem(TIENI, '1'); else localStorage.removeItem(TIENI); } catch (e) {}
+    scrivi('PROVA: «tieni la nascita a scheda chiusa» ' + (cTieni.checked ? 'accesa' : 'spenta') + '.');
+  });
 
   // ---------- All'apertura ----------
   async function apertura() {
@@ -329,7 +387,14 @@
           scrivi('Manca l\'identificativo dell\'utente: la preparazione si era interrotta, la rifaccio.');
           stato = await preparazione(stato);
         }
+        stato = await nascitaSenzaRecupero(stato);
         mostraNascita(stato, true);
+      } else if (provaTieni() && stato.passo >= 7 && stato.cassaforte) {
+        scrivi('PROVA: sessione chiusa, ma la nascita è tenuta per la prova della cassaforte (nel notaio vero si butterebbe).');
+        segnaSessione(stato.id);
+        stato = await nascitaSenzaRecupero(stato);
+        mostraNascita(stato, true);
+        mostra('Nascita tenuta per la prova: premi «Cassaforte: riapri con la passkey».', 'corso');
       } else {
         // Nascita lasciata a metà da una sessione chiusa: si butta e si ricomincia.
         scrivi('Sessione chiusa: la nascita a metà non vale più.');
@@ -675,22 +740,35 @@
     return d === 0;
   }
 
-  // Una richiesta alla passkey con il sale fisso: restituisce il valore PRF, o null se non arriva.
-  async function chiediPrf(stato) {
-    var a = await navigator.credentials.get({
-      publicKey: {
-        challenge: casuale(32),
-        rpId: stato.dominio,
-        allowCredentials: [{ type: 'public-key', id: daB64url(stato.credenziale) }],
-        userVerification: 'required',
-        timeout: 120000,
-        extensions: { prf: { eval: { first: await sale() } } }
-      }
-    });
+  // Una richiesta alla passkey. La sfida è a caso, oppure l'impronta della Nascita da firmare
+  // (candidato 2/12: la conferma della PRF e la firma della Nascita nello stesso tocco).
+  // Restituisce { valore: il valore PRF o null, busta: ciò che il browser ha firmato, così com'è uscito }.
+  async function chiediPasskey(stato, sfida, conPrf) {
+    var pk = {
+      challenge: sfida || casuale(32),
+      rpId: stato.dominio,
+      allowCredentials: [{ type: 'public-key', id: daB64url(stato.credenziale) }],
+      userVerification: 'required',
+      timeout: 120000
+    };
+    if (conPrf) pk.extensions = { prf: { eval: { first: await sale() } } };
+    var a = await navigator.credentials.get({ publicKey: pk });
     if (b64url(a.rawId) !== stato.credenziale) throw errore('PrfNonApre', 'ha risposto un\'altra passkey');
     var est = a.getClientExtensionResults ? a.getClientExtensionResults() : {};
     var v = est.prf && est.prf.results && est.prf.results.first;
-    return v ? new Uint8Array(v) : null;
+    return {
+      valore: v ? new Uint8Array(v) : null,
+      busta: {
+        clientData: b64url(a.response.clientDataJSON),
+        authData: b64url(a.response.authenticatorData),
+        firma: b64url(a.response.signature)
+      }
+    };
+  }
+
+  // Una richiesta alla passkey con il sale fisso: restituisce il valore PRF, o null se non arriva.
+  async function chiediPrf(stato) {
+    return (await chiediPasskey(stato, null, true)).valore;
   }
 
   // Dal valore PRF a una chiave di cifratura (HKDF, poi AES-GCM): la stessa strada che userà la cassaforte.
@@ -707,30 +785,68 @@
     var stato;
     try {
       stato = await leggi(CHIAVE);
-      if (!stato || stato.segno !== 'in nascita' || stato.passo !== 5 || !stato.credenziale) {
+      if (!stato || stato.segno !== 'in nascita' || (stato.passo !== 5 && stato.passo !== 6) || !stato.credenziale) {
         scrivi('Nessuna nascita al passo della prova della PRF.'); return;
       }
     } catch (e) { problema(e, 'memoria'); return; }
 
-    var primo = null, secondo = null;
+    var primo = null, secondo = null, chiave = null, coppia = null, rec = null, comp = null, risposta = null;
     // Le richieste alla passkey: se l'Utente annulla, non è un fallimento della PRF, si riprova.
     try {
       if (prfCreazione && prfCreazione.credenziale === stato.credenziale) {
         primo = prfCreazione.valore;
         scrivi('Controllo 1: il valore della creazione c\'è.');
-        mostra('Conferma ancora una volta con la passkey: è la prova della cassaforte.', 'corso');
       } else {
         scrivi('Il valore della creazione non c\'è (non consegnato, o pagina ricaricata): lo chiedo alla passkey, servono due conferme.');
-        mostra('Conferma due volte con la passkey: è la prova della cassaforte.', 'corso');
+        mostra('Conferma due volte con la passkey: cassaforte e Nascita.', 'corso');
         primo = await chiediPrf(stato);
         if (!primo) throw errore('PrfAssente', 'nessun valore alla prima richiesta');
         scrivi('Controllo 1: il valore c\'è (dalla prima richiesta).');
       }
-      secondo = await chiediPrf(stato);
     } catch (e) {
-      if (e.name === 'PrfNonApre' || e.name === 'PrfAssente') { await fallitaPrf(stato, e); return; }
+      if (e.name === 'PrfNonApre' || e.name === 'PrfAssente') { if (primo) primo.fill(0); await fallitaPrf(stato, e); return; }
+      var t0 = traduci('conferma', e);
+      scrivi('ERRORE [' + t0.codice + '] ' + t0.tecnico);
+      mostra(t0.testo, 'no');
+      bPrf.disabled = false;
+      return;
+    }
+
+    // Prima del tocco: le chiavi e la Nascita (candidato 2/12). Nessuna dipende dalla PRF.
+    // Niente si scrive finché i controlli non sono passati: se qualcosa fallisce, tutto si butta.
+    try {
+      // 1. La chiave di cifratura: a sorte, uguale per tutta la vita.
+      chiave = casuale(32);
+      // 2. La coppia X25519 ricavata dalla chiave (deciso 2/12): stessa chiave, stessa coppia.
+      coppia = await coppiaDa(chiave);
+      var ancora = await coppiaDa(chiave);
+      if (ancora.pubblica !== coppia.pubblica) throw errore('CoppiaInstabile', 'due ricavi, due parti pubbliche diverse');
+      await provaCoppia(coppia);
+      scrivi('Coppia di cifratura X25519 ricavata due volte uguale, e le due metà combaciano. Parte pubblica: ' + coppia.pubblica + '.');
+      // 3. La chiave di recupero: P-256, a sorte; la parte privata solo in memoria di lavoro.
+      rec = await nuovaRecupero();
+      // 4. La Nascita: byte scritti una volta, poi conservati così come sono.
+      comp = await componiNascita(stato, coppia.pubblica, rec.pubblica);
+      scrivi('Nascita composta: ' + comp.byte.length + ' byte; impronta ' + b64url(comp.impronta) + ' (sarà la sfida firmata dalla passkey).');
+    } catch (e) {
+      if (primo) primo.fill(0);
+      if (chiave) chiave.fill(0);
+      prfCreazione = null;
+      await fallitaPrf(stato, e, MESSAGGI.cassaforte[e.name] ? 'cassaforte' : (MESSAGGI.nascita[e.name] ? 'nascita' : 'memoria'));
+      return;
+    }
+
+    // Il tocco: secondo valore della PRF e firma della Nascita insieme.
+    try {
+      mostra('Conferma con la passkey: chiude la cassaforte e firma la Nascita di «' + stato.nome + '».', 'corso');
+      risposta = await chiediPasskey(stato, comp.impronta, true);
+      secondo = risposta.valore;
+    } catch (e) {
+      if (chiave) chiave.fill(0);
+      // Se l'Utente annulla, il valore della creazione resta per riprovare con un tocco solo; le chiavi si rifanno.
+      if (e.name === 'PrfNonApre') { if (primo) primo.fill(0); await fallitaPrf(stato, e); return; }
       var t = traduci('conferma', e);
-      scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
+      scrivi('ERRORE [' + t.codice + '] ' + t.tecnico + ' (le chiavi preparate si buttano; al nuovo tentativo si rifanno)');
       mostra(t.testo, 'no');
       bPrf.disabled = false;
       return;
@@ -749,28 +865,355 @@
       if (!uguali(aperto, prova)) throw errore('PrfNonApre', 'riaperto un valore diverso');
       scrivi('Controllo 3: chiuso con il primo valore, riaperto con il secondo.');
     } catch (e) {
+      if (secondo) secondo.fill(0);
+      if (chiave) chiave.fill(0);
       await fallitaPrf(stato, e); return;
     } finally {
       if (primo) primo.fill(0);
-      if (secondo) secondo.fill(0);
       prfCreazione = null;
     }
 
+    // ---------- Passi 6 e 7: cassaforte e Nascita firmata ----------
     try {
+      scrivi('Prova della PRF riuscita. Ora ' + nomePasso(6) + '.');
+      // La cassaforte: dentro solo la chiave di cifratura (deciso 2/12), chiusa con il secondo valore della PRF.
+      var cass = await chiudiCassaforte(secondo, chiave, stato.credenziale);
       stato.prf = 'provata';
-      stato.passo = 6;
+      stato.cassaforte = cass;
+      stato.cifraturaPubblica = coppia.pubblica;
+      stato.coppia = 'X25519 · ' + ETICHETTA_COPPIA;
+      stato.recuperoPubblica = rec.pubblica;
+      stato.nascita = { testo: b64url(comp.byte), clientData: risposta.busta.clientData, authData: risposta.busta.authData, firma: risposta.busta.firma };
+      stato.passo = 8;
       stato.aggiornato = new Date().toISOString();
       await scriviERileggi(CHIAVE, stato);
-      scrivi('Prova della PRF riuscita, scritta e riletta (nessun valore conservato). Ora ' + nomePasso(6) + '.');
+      // Rilettura: dalla memoria si riapre la cassaforte con lo stesso valore, senza toccare la passkey.
+      var riletto = await leggi(CHIAVE);
+      var aperta = await apriCassaforte(secondo, riletto.cassaforte, riletto.credenziale);
+      var torna = uguali(aperta, chiave);
+      aperta.fill(0);
+      if (!torna) throw errore('CassaforteNonApre', 'riaperta una chiave diversa');
+      scrivi('Cassaforte chiusa, scritta, riletta e riaperta: dentro c\'è la chiave di cifratura giusta. Nessun valore della PRF conservato.');
+      // La Nascita riletta si verifica come farebbe un Partner, poi si confronta con i dati della scatola.
+      await verificaNascita(riletto.nascita, null);
+      controllaContro(riletto);
+      recuperoLavoro = { privata: rec.privata, pubblica: rec.pubblica };
+      scrivi('Nascita firmata, scritta, riletta e verificata: ' + pesoNascita(riletto.nascita) + '. La parte privata di recupero resta solo nella memoria di lavoro, mai scritta. Ora ' + nomePasso(8) + '.');
       mostraNascita(stato, false);
     } catch (e) {
-      await fallitaPrf(stato, e, 'memoria');
+      recuperoLavoro = null;
+      await fallitaPrf(stato, e, MESSAGGI.cassaforte[e.name] ? 'cassaforte' : (MESSAGGI.nascita[e.name] ? 'nascita' : 'memoria'));
+    } finally {
+      if (chiave) chiave.fill(0);
+      if (secondo) secondo.fill(0);
+    }
+  });
+
+  // ---------- Passo 7: la Nascita firmata ----------
+  // La parte privata della chiave di recupero: solo nella memoria di lavoro, mai scritta (deciso 2/12).
+  // Se la pagina si ricarica si perde, e la Nascita si rifà (candidato 2/12).
+  var recuperoLavoro = null;   // { privata: CryptoKey, pubblica: b64url }
+  var REGOLE = 'segnaposto-0';   // versione delle regole: segnaposto
+
+  function concatena(a, b) {
+    var c = new Uint8Array(a.length + b.length);
+    c.set(a, 0); c.set(b, a.length);
+    return c;
+  }
+  async function sha256(b) { return new Uint8Array(await crypto.subtle.digest('SHA-256', b)); }
+
+  // La chiave di recupero: P-256, a sorte. Prova subito che la sola parte privata,
+  // con la parte pubblica che starà nella Nascita, ridà una chiave che firma (come farà il foglio).
+  async function nuovaRecupero() {
+    var c;
+    try {
+      c = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    } catch (e) { throw errore(e.name === 'NotSupportedError' ? 'NotSupportedError' : 'RecuperoNonFirma', 'generateKey: ' + e.name + ' ' + e.message); }
+    var pubRaw = new Uint8Array(await crypto.subtle.exportKey('raw', c.publicKey));
+    var jwk = await crypto.subtle.exportKey('jwk', c.privateKey);
+    // Dal foglio arriveranno 32 byte (d); x e y si prendono dalla Nascita.
+    var d = daB64url(jwk.d);
+    var rifatta = await crypto.subtle.importKey('jwk',
+      { kty: 'EC', crv: 'P-256', d: b64url(d), x: b64url(pubRaw.slice(1, 33)), y: b64url(pubRaw.slice(33, 65)), ext: false },
+      { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    d.fill(0);
+    var msgProva = casuale(32);
+    var firma = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, rifatta, msgProva);
+    var pub = await crypto.subtle.importKey('raw', pubRaw, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    var ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, firma, msgProva);
+    if (!ok) throw errore('RecuperoNonFirma', 'la parte privata rifatta non firma per la parte pubblica');
+    scrivi('Chiave di recupero P-256 a sorte: la parte privata (32 byte), rifatta con la parte pubblica, firma e la firma si verifica. Parte pubblica: ' + b64url(pubRaw) + '.');
+    return { privata: c.privateKey, pubblica: b64url(pubRaw) };
+  }
+
+  // La Nascita in JSON, con i campi decisi, in un ordine fisso solo per leggibilità.
+  // I byte si scrivono una volta e poi si conservano così come sono (candidato 2/12): nessuno li ricompone.
+  async function componiNascita(stato, cifraturaPubblica, recuperoPubblica) {
+    var n = {
+      tipo: 'Nascita',
+      regole: REGOLE,
+      nome: stato.nome,
+      passkey: { tipo: 'P-256', chiave: stato.chiavePubblica, dominio: stato.dominio },
+      cifratura: { tipo: 'X25519', chiave: cifraturaPubblica },
+      recupero: { tipo: 'P-256', chiave: recuperoPubblica },
+      informativa: 'ho ricevuto l\'informativa versione ' + REGOLE,
+      termini: 'accetto i termini versione ' + REGOLE
+    };
+    var byte = new TextEncoder().encode(JSON.stringify(n));
+    return { byte: byte, impronta: await sha256(byte) };
+  }
+
+  // Firma ECDSA del browser (DER) -> forma grezza r||s, 64 byte, per la verifica.
+  function derAGrezza(der) {
+    var i = 0;
+    if (der[i++] !== 0x30) throw errore('FirmaNonTorna', 'firma non in forma DER');
+    if (der[i] & 0x80) i += 1 + (der[i] & 0x7f); else i += 1;
+    function intero() {
+      if (der[i++] !== 0x02) throw errore('FirmaNonTorna', 'intero DER atteso');
+      var l = der[i++], v = der.slice(i, i + l); i += l;
+      while (v.length > 32 && v[0] === 0) v = v.slice(1);
+      if (v.length > 32) throw errore('FirmaNonTorna', 'intero troppo lungo');
+      var p = new Uint8Array(32); p.set(v, 32 - v.length);
+      return p;
+    }
+    return concatena(intero(), intero());
+  }
+
+  // La verifica, come la farebbe un Partner: solo con i byte ricevuti e la chiave pubblica scritta dentro.
+  // alterazione: solo per la prova, cambia un byte del testo prima di verificare.
+  async function verificaNascita(nascita, alterazione) {
+    var testo = daB64url(nascita.testo);
+    if (alterazione) { testo[alterazione % testo.length] ^= 0x01; scrivi('PROVA: alterato un byte del testo della Nascita.'); }
+    var n;
+    try { n = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(testo)); }
+    catch (x) { throw errore('FirmaNonTorna', 'il testo non si legge: ' + x.name); }
+    if (!n || n.tipo !== 'Nascita' || !n.passkey || n.passkey.tipo !== 'P-256') throw errore('FirmaNonTorna', 'non è una Nascita di forma nota');
+    var cd = daB64url(nascita.clientData), ad = daB64url(nascita.authData);
+    var c = JSON.parse(new TextDecoder().decode(cd));
+    // 1. Il browser ha firmato una richiesta normale alla passkey.
+    if (c.type !== 'webauthn.get') throw errore('FirmaNonTorna', 'tipo di operazione ' + c.type);
+    // 2. La sfida firmata è l'impronta di questi byte.
+    if (c.challenge !== b64url(await sha256(testo))) throw errore('FirmaNonTorna', 'l\'impronta firmata non è quella del testo');
+    // 3. Il dominio: quello dichiarato nella Nascita, nella busta del browser e nel timbro del telefono.
+    if (c.origin !== 'https://' + n.passkey.dominio) throw errore('FirmaNonTorna', 'origine ' + c.origin + ' diversa da ' + n.passkey.dominio);
+    var rpHash = await sha256(new TextEncoder().encode(n.passkey.dominio));
+    if (ad.length < 37 || !uguali(ad.slice(0, 32), rpHash)) throw errore('FirmaNonTorna', 'il timbro del telefono è di un altro dominio');
+    // 4. Presenza e verifica dell'Utente (impronta, volto o PIN).
+    if ((ad[32] & 0x01) === 0 || (ad[32] & 0x04) === 0) throw errore('FirmaNonTorna', 'mancano presenza o verifica dell\'Utente');
+    // 5. La firma, con la chiave pubblica della passkey scritta nella Nascita stessa.
+    var pub;
+    try { pub = await crypto.subtle.importKey('spki', daB64url(n.passkey.chiave), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); }
+    catch (x) { throw errore('FirmaNonTorna', 'chiave della passkey illeggibile: ' + x.name); }
+    var firmato = concatena(ad, await sha256(cd));
+    var ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, derAGrezza(daB64url(nascita.firma)), firmato);
+    if (!ok) throw errore('FirmaNonTorna', 'la firma non torna con la chiave della Nascita');
+    scrivi('Verifica della Nascita: operazione, impronta, dominio, presenza e verifica dell\'Utente, firma: tutto torna.');
+    return n;
+  }
+
+  // La Nascita deve dire proprio ciò che la scatola ha in memoria.
+  function controllaContro(stato) {
+    var n = JSON.parse(new TextDecoder().decode(daB64url(stato.nascita.testo)));
+    if (n.nome !== stato.nome || n.passkey.chiave !== stato.chiavePubblica || n.passkey.dominio !== stato.dominio ||
+        n.cifratura.chiave !== stato.cifraturaPubblica || n.recupero.chiave !== stato.recuperoPubblica) {
+      throw errore('NascitaDiversa', 'un campo della Nascita non corrisponde alla memoria');
+    }
+    scrivi('Confronto con la memoria: nome, passkey, dominio, cifratura e recupero corrispondono.');
+  }
+
+  function pesoNascita(nascita) {
+    var t = daB64url(nascita.testo).length, cd = daB64url(nascita.clientData).length,
+        ad = daB64url(nascita.authData).length, f = daB64url(nascita.firma).length;
+    return 'testo ' + t + ' byte, busta ' + (cd + ad + f) + ' byte (dati del browser ' + cd + ', timbro ' + ad + ', firma ' + f + '), in tutto ' + (t + cd + ad + f) + ' byte';
+  }
+
+  // Dopo una ricarica la parte privata di recupero non c'è più: la Nascita vecchia si butta (candidato 2/12).
+  async function nascitaSenzaRecupero(stato) {
+    if (!stato.nascita || recuperoLavoro) return stato;
+    scrivi('La parte privata della chiave di recupero non c\'è più (pagina ricaricata): la Nascita vecchia si butta e si rifà con un tocco. Passkey, PRF e cassaforte restano.');
+    stato.nascita = null;
+    stato.recuperoPubblica = null;
+    stato.passo = 7;
+    stato.aggiornato = new Date().toISOString();
+    await scriviERileggi(CHIAVE, stato);
+    return stato;
+  }
+
+  // Rifare la Nascita: chiave di recupero nuova, Nascita nuova, un tocco per la firma.
+  var bRifai = document.getElementById('rifaiNascita');
+  bRifai.addEventListener('click', async function () {
+    bRifai.disabled = true;
+    var stato, rec, comp, risposta;
+    try {
+      stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'in nascita' || stato.passo !== 7 || !stato.cassaforte || stato.nascita) {
+        scrivi('Nessuna Nascita da rifare.'); return;
+      }
+      rec = await nuovaRecupero();
+      comp = await componiNascita(stato, stato.cifraturaPubblica, rec.pubblica);
+      scrivi('Nascita nuova composta: ' + comp.byte.length + ' byte.');
+    } catch (e) {
+      await fallitaPrf(stato, e, MESSAGGI.nascita[e.name] ? 'nascita' : 'memoria'); return;
+    }
+    try {
+      mostra('Conferma con la passkey per firmare di nuovo la Nascita di «' + stato.nome + '».', 'corso');
+      risposta = await chiediPasskey(stato, comp.impronta, false);
+    } catch (e) {
+      var t = traduci('conferma', e);
+      scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
+      mostra(t.testo.replace('«Conferma: cassaforte e Nascita»', '«Rifai la Nascita»'), 'no');
+      bRifai.disabled = false;
+      return;
+    }
+    try {
+      stato.recuperoPubblica = rec.pubblica;
+      stato.nascita = { testo: b64url(comp.byte), clientData: risposta.busta.clientData, authData: risposta.busta.authData, firma: risposta.busta.firma };
+      stato.passo = 8;
+      stato.aggiornato = new Date().toISOString();
+      await scriviERileggi(CHIAVE, stato);
+      var riletto = await leggi(CHIAVE);
+      await verificaNascita(riletto.nascita, null);
+      controllaContro(riletto);
+      recuperoLavoro = { privata: rec.privata, pubblica: rec.pubblica };
+      scrivi('Nascita rifatta, firmata, scritta, riletta e verificata: ' + pesoNascita(riletto.nascita) + '. Ora ' + nomePasso(8) + '.');
+      mostraNascita(stato, false);
+    } catch (e) {
+      recuperoLavoro = null;
+      await fallitaPrf(stato, e, MESSAGGI.nascita[e.name] ? 'nascita' : 'memoria');
+    }
+  });
+
+  // ---------- Solo per la prova: vedere e riverificare la Nascita ----------
+  var bMostraN = document.getElementById('mostraNascitaBtn');
+  bMostraN.addEventListener('click', async function () {
+    try {
+      var stato = await leggi(CHIAVE);
+      if (!stato || !stato.nascita) { scrivi('Nessuna Nascita in memoria.'); return; }
+      var testo = new TextDecoder().decode(daB64url(stato.nascita.testo));
+      scrivi('NASCITA (testo firmato, così com\'è): ' + testo);
+      scrivi('NASCITA (busta): dati del browser ' + new TextDecoder().decode(daB64url(stato.nascita.clientData)));
+      scrivi('NASCITA: ' + pesoNascita(stato.nascita) + '.');
+      msg.textContent = 'La Nascita è nel registro qui sotto.'; msg.className = 'attesa';
+    } catch (e) { mostraMsg('memoria', e); }
+  });
+
+  var bVerificaN = document.getElementById('verificaNascita');
+  bVerificaN.addEventListener('click', async function () {
+    try {
+      var stato = await leggi(CHIAVE);
+      if (!stato || !stato.nascita) { scrivi('Nessuna Nascita in memoria.'); return; }
+      var alt = document.getElementById('altera').checked ? (1 + sorte(1000)) : null;
+      await verificaNascita(stato.nascita, alt);
+      msg.textContent = alt ? 'ATTENZIONE: la Nascita alterata è passata. Non doveva.' : 'Nascita verificata di nuovo: la firma torna.';
+      msg.className = alt ? 'no' : 'ok';
+    } catch (e) {
+      mostraMsg('nascita', e);
+      if (document.getElementById('altera').checked) { msg.textContent = 'Nascita alterata rifiutata, come deve: ' + msg.textContent; msg.className = 'ok'; }
+    }
+  });
+
+  // ---------- Le chiavi: la coppia X25519 ricavata e la cassaforte ----------
+  var ETICHETTA_COPPIA = 'tessel coppia versione 1';
+  var ETICHETTA_CASSAFORTE = 'tessel cassaforte versione 1';
+  // La busta standard (PKCS#8) per consegnare al browser una chiave privata X25519 di 32 byte.
+  var BUSTA_X25519 = new Uint8Array([0x30,0x2e,0x02,0x01,0x00,0x30,0x05,0x06,0x03,0x2b,0x65,0x6e,0x04,0x22,0x04,0x20]);
+
+  async function ricava(chiave, etichetta, n) {
+    var base = await crypto.subtle.importKey('raw', chiave, 'HKDF', false, ['deriveBits']);
+    var bits = await crypto.subtle.deriveBits(
+      { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode(etichetta) }, base, n * 8);
+    return new Uint8Array(bits);
+  }
+
+  // Dalla chiave di cifratura alla coppia: la parte privata si ricava, la pubblica la calcola il browser.
+  async function coppiaDa(chiave) {
+    var priv = await ricava(chiave, ETICHETTA_COPPIA, 32);
+    var busta = new Uint8Array(48);
+    busta.set(BUSTA_X25519); busta.set(priv, 16);
+    try {
+      var k = await crypto.subtle.importKey('pkcs8', busta, { name: 'X25519' }, true, ['deriveBits']);
+      var jwk = await crypto.subtle.exportKey('jwk', k);
+      if (!jwk.x) throw errore('CoppiaNonRiesce', 'il browser non ha dato la parte pubblica');
+      // La parte privata da usare resta chiusa nel browser (non estraibile).
+      var privata = await crypto.subtle.importKey('pkcs8', busta, { name: 'X25519' }, false, ['deriveBits']);
+      return { privata: privata, pubblica: jwk.x };
+    } catch (e) {
+      if (e.name === 'NotSupportedError' || e.name === 'CoppiaNonRiesce') throw e;
+      throw errore(e.name === 'DataError' ? 'DataError' : 'CoppiaNonRiesce', 'X25519: ' + e.name + ' ' + e.message);
+    } finally {
+      priv.fill(0); busta.fill(0);
+    }
+  }
+
+  // Le due metà combaciano: un Partner finto chiude con la parte pubblica, la parte privata riapre.
+  async function provaCoppia(coppia) {
+    var finto = await crypto.subtle.generateKey({ name: 'X25519' }, false, ['deriveBits']);
+    var pub = await crypto.subtle.importKey('raw', daB64url(coppia.pubblica), { name: 'X25519' }, true, []);
+    var a = new Uint8Array(await crypto.subtle.deriveBits({ name: 'X25519', public: pub }, finto.privateKey, 256));
+    var b = new Uint8Array(await crypto.subtle.deriveBits({ name: 'X25519', public: finto.publicKey }, coppia.privata, 256));
+    var ok = uguali(a, b);
+    a.fill(0); b.fill(0);
+    if (!ok) throw errore('CoppiaNonTorna', 'i due calcoli danno valori diversi');
+  }
+
+  async function chiaveCassaforte(valorePrf) {
+    var base = await crypto.subtle.importKey('raw', valorePrf, 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode(ETICHETTA_CASSAFORTE) },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+
+  // La cassaforte è legata alla sua passkey: l'identificativo entra nella chiusura come dato aggiunto.
+  async function chiudiCassaforte(valorePrf, chiave, credenziale) {
+    var iv = casuale(12);
+    var chiuso = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv: iv, additionalData: new TextEncoder().encode(credenziale) }, await chiaveCassaforte(valorePrf), chiave);
+    return { versione: 1, iv: b64url(iv), chiuso: b64url(chiuso) };
+  }
+
+  async function apriCassaforte(valorePrf, cass, credenziale) {
+    try {
+      return new Uint8Array(await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: daB64url(cass.iv), additionalData: new TextEncoder().encode(credenziale) },
+        await chiaveCassaforte(valorePrf), daB64url(cass.chiuso)));
+    } catch (e) { throw errore('CassaforteNonApre', 'decifratura: ' + e.name); }
+  }
+
+  // ---------- Solo per la prova: riaprire la cassaforte con la passkey ----------
+  // È la strada di ogni ingresso futuro: un tocco, la PRF, la cassaforte, la coppia rifatta e confrontata.
+  var bRiapri = document.getElementById('riapri');
+  bRiapri.addEventListener('click', async function () {
+    var stato, v = null, chiave = null;
+    try {
+      stato = await leggi(CHIAVE);
+      if (!stato || !stato.cassaforte) { scrivi('Nessuna cassaforte in memoria.'); return; }
+    } catch (e) { problema(e, 'memoria'); return; }
+    bRiapri.disabled = true;
+    msg.textContent = 'Conferma con la passkey per riaprire la cassaforte…'; msg.className = 'attesa';
+    try {
+      v = await chiediPrf(stato);
+      if (!v) throw errore('PrfAssente', 'nessun valore');
+      chiave = await apriCassaforte(v, stato.cassaforte, stato.credenziale);
+      var coppia = await coppiaDa(chiave);
+      if (coppia.pubblica !== stato.cifraturaPubblica) throw errore('CoppiaInstabile', 'la coppia rifatta non è quella della nascita');
+      scrivi('PROVA: cassaforte riaperta con la passkey; la coppia rifatta dalla chiave è quella della nascita (' + coppia.pubblica + ').');
+      msg.textContent = 'Cassaforte riaperta con la passkey: dentro c\'è la chiave giusta, e la coppia di cifratura è la stessa.';
+      msg.className = 'ok';
+    } catch (e) {
+      var amb = MESSAGGI.cassaforte[e.name] ? 'cassaforte' : (MESSAGGI.prf[e.name] ? 'prf' : 'conferma');
+      mostraMsg(amb, e);
+    } finally {
+      if (v) v.fill(0);
+      if (chiave) chiave.fill(0);
+      bRiapri.disabled = false;
     }
   });
 
   // La PRF non regge: segnale al gestore, memoria svuotata, nascita ferma.
   async function fallitaPrf(stato, e, ambito) {
     prfCreazione = null;
+    recuperoLavoro = null;
+    if (!stato) { problema(e, ambito || 'memoria'); return; }
     var esito = await segnalaGestore(stato);
     try { await svuotaMem(); } catch (x) {}
     togliSessione();
@@ -809,6 +1252,7 @@
       await svuotaMem();
       togliSessione();
       chiudiAMano();
+      recuperoLavoro = null;
       scrivi('Memoria svuotata a mano.');
       mostraVuoto();
     } catch (e) { problema(e, 'memoria'); }
