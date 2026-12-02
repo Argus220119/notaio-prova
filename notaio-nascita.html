@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita, passi 1-3ter: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano. Versione 4.</p>
+  <p class="sotto">Costruzione della nascita, passi 1-4: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione. Versione 5.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -272,10 +272,11 @@
   // ---------- Che cosa si vede ----------
   function mostraNascita(stato, ripresa) {
     var testo = (ripresa ? 'Nascita ripresa in questa sessione: ' : 'Nascita in corso: ') +
-      nomePasso(stato.passo) + '.';
+      nomePasso(stato.passo) + '.' + (stato.nome ? ' Nome della scatola: «' + stato.nome + '».' : '');
     mostra(testo, 'corso');
     bCrea.disabled = true;
     bAvanti.disabled = stato.passo >= PASSI.length;
+    if (stato.nome) scrivi('Nome: «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '.');
     if (stato.memoria === 'a mano') scrivi('Memoria: provata a mano.');
     else if (stato.cartella) scrivi('Cartella della memoria: «' + stato.cartella + '».');
   }
@@ -323,6 +324,33 @@
     }
     // Il segno «nata» arriverà con il passo della Fine.
     mostra('In memoria c\'è il segno «' + stato.segno + '»: non previsto in questa versione.', 'no');
+  }
+
+  // ---------- Passo 3: la preparazione (identificativo dell'utente e nome a sorte) ----------
+  // Lista provvisoria di parole italiane: segnaposto, la lista vera si sceglie con la frase segreta (passo 10).
+  var PAROLE = ['casa','albero','fiume','monte','lago','mare','sole','luna','stella','nuvola','vento','pioggia','neve','fiore','foglia','ramo','radice','seme','prato','bosco','sentiero','ponte','torre','porta','finestra','scala','tetto','giardino','piazza','strada','campo','collina','valle','isola','spiaggia','onda','sasso','sabbia','conchiglia','faro','barca','vela','remo','volpe','lupo','orso','cervo','lepre','gatto','cane','cavallo','falco','aquila','gufo','passero','rondine','airone','cigno','delfino','balena','tartaruga','rana','ape','farfalla','formica','grillo','lucciola','riccio','scoiattolo','castoro','lontra','tasso','mela','pera','ciliegia','arancia','limone','fragola','mirtillo','noce','castagna','oliva','uva','pane','sale','miele','latte','burro','tazza','piatto','cesto','lampada','candela','chiave','libro','quaderno','matita','pennello','tela','violino','flauto','tamburo','chitarra','campana','orologio','bussola','mappa','lanterna','specchio','cuscino','tappeto','coperta','cappello','sciarpa','guanto','bottone','filo','ago','ruota','carro','treno','binario','vagone','bicicletta','aquilone','pallone','trottola','gomitolo','nido','tana','sorgente','cascata','ghiaccio','brina','rugiada','aurora','tramonto','cometa','pianeta','cristallo','perla','corallo','ambra','rame','ferro','argento','marmo','legno','quercia','pino','salice','betulla','abete','olmo','cedro','edera','rosa','giglio','viola','tulipano','girasole','lavanda','basilico','menta','salvia','timo'];
+
+  // Numero a sorte da 0 a n-1, senza sbilanciamenti (si scartano i valori che lo sbilancerebbero).
+  function sorte(n) {
+    var lim = Math.floor(4294967296 / n) * n, b = new Uint32Array(1);
+    do { crypto.getRandomValues(b); } while (b[0] >= lim);
+    return b[0] % n;
+  }
+  function maiuscola(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  // Due parole tirate a sorte separatamente e un numero da 10 a 99. Il nome è pubblico e non porta alla persona.
+  function nomeASorte() {
+    return maiuscola(PAROLE[sorte(PAROLE.length)]) + ' ' + maiuscola(PAROLE[sorte(PAROLE.length)]) + ' ' + (10 + sorte(90));
+  }
+
+  async function preparazione(stato) {
+    stato.utente = b64url(casuale(16));   // per il gestore delle passkey: 16 byte a sorte, niente della persona
+    stato.nome = nomeASorte();
+    stato.passo = 4;
+    stato.aggiornato = new Date().toISOString();
+    await scriviERileggi(CHIAVE, stato);
+    scrivi('Preparazione scritta e riletta: nome «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '. Ora ' + nomePasso(4) + '.');
+    return stato;
   }
 
   // ---------- Passo 2: la cartella scelta ----------
@@ -389,6 +417,7 @@
       await scriviERileggi(CHIAVE, stato);
       segnaSessione(stato.id);
       scrivi('Scritto e riletto: segno «in nascita», passo 2 fatto, ora ' + nomePasso(3) + '.');
+      stato = await preparazione(stato);
       mostraNascita(stato, false);
     } catch (e) {
       try { await svuotaMem(); } catch (x) {}
@@ -465,6 +494,7 @@
       var nome = am.nome;
       chiudiAMano();
       scrivi('Scritto e riletto: segno «in nascita», passo 2 fatto a mano, ora ' + nomePasso(3) + '.');
+      stato = await preparazione(stato);
       mostraNascita(stato, false);
       statoEl.textContent += ' Il file di prova «' + nome + '» non serve più: puoi buttarlo.';
     } catch (e) {
