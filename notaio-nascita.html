@@ -24,12 +24,13 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita, passi 1-4: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione. Versione 5.2.</p>
+  <p class="sotto">Costruzione della nascita, passi 1-5: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey. Versione 6.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
   <div class="riquadro">
     <button id="crea" data-testid="crea" disabled>Crea la scatola</button>
+    <button id="creaPk" data-testid="crea-pk" style="display:none">Crea la passkey</button>
   </div>
 
   <div id="amano" class="riquadro" data-testid="amano" style="display:none">
@@ -225,7 +226,9 @@
       InvalidStateError: ['passkey-gia-presente', 'Nel tuo gestore delle password c\'è già una passkey per questa scatola.'],
       NotSupportedError: ['passkey-non-supportata', 'Il tuo dispositivo o il tuo gestore delle password non offre il tipo di passkey che serve.'],
       ConstraintError: ['passkey-senza-verifica', 'Il dispositivo non può verificare che sei tu: serve un PIN, un\'impronta o il volto.'],
-      BrowserNonAdatto: ['browser-senza-passkey', 'Questo browser non sa creare passkey. Usa un browser aggiornato: Chrome, Edge o Safari.']
+      BrowserNonAdatto: ['browser-senza-passkey', 'Questo browser non sa creare passkey. Usa un browser aggiornato: Chrome, Edge o Safari.'],
+      ChiaveAssente: ['passkey-senza-chiave', 'Il browser non ha consegnato la chiave pubblica della passkey: la scatola non può nascere qui. Usa Chrome, Edge o Safari aggiornati.'],
+      TipoSbagliato: ['passkey-non-supportata', 'Il tuo gestore delle password ha creato una passkey di un tipo che la scatola non usa. Usa il Gestore delle password di Google o Password di Apple.']
     },
     amano: {
       AbortError: ['amano-annullato', 'Il salvataggio è stato annullato. Riprova con «Salva», oppure usa «Scarica».'],
@@ -267,6 +270,7 @@
     mostra(t.testo, 'no');
     // Se è la cartella, l'Utente può riprovare subito; se è la memoria del browser, no.
     bCrea.disabled = (ambito !== 'cartella');
+    bPk.style.display = 'none';
     bAvanti.disabled = true;
   }
 
@@ -276,14 +280,20 @@
       nomePasso(stato.passo) + '.' + (stato.nome ? ' Nome della scatola: «' + stato.nome + '».' : '');
     mostra(testo, 'corso');
     bCrea.disabled = true;
-    bAvanti.disabled = stato.passo >= PASSI.length;
+    // Il passo finto non salta la passkey: dal passo 4 si va avanti solo creandola.
+    bAvanti.disabled = stato.passo >= PASSI.length || stato.passo === 4;
+    var serve = stato.passo === 4 && !stato.credenziale;
+    bPk.style.display = serve ? '' : 'none';
+    bPk.disabled = !serve;
     if (ripresa && stato.nome) scrivi('Nome: «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '.');
+    if (ripresa && stato.credenziale) scrivi('Passkey: identificativo ' + stato.credenziale + ', dominio ' + stato.dominio + '.');
     if (stato.memoria === 'a mano') scrivi('Memoria: provata a mano.');
     else if (stato.cartella) scrivi('Cartella della memoria: «' + stato.cartella + '».');
   }
 
   function mostraVuoto() {
     mostra('Nessuna scatola in questo browser. Premi «Crea la scatola».', 'attesa');
+    bPk.style.display = 'none';
     bCrea.disabled = false;
     bAvanti.disabled = true;
   }
@@ -314,19 +324,15 @@
         scrivi('Sessione chiusa: la nascita a metà non vale più.');
         // Si guarda il dato, non il numero del passo: se l'identificativo dell'utente esiste,
         // la passkey può essere nata (anche se la nascita si è interrotta mentre nasceva).
-        if (stato.credenziale) {
-          scrivi('Qui il notaio vero manderebbe il segnale «questa passkey è sconosciuta» (identificativo della passkey conosciuto).');
-        } else if (stato.utente) {
-          scrivi('Qui il notaio vero manderebbe il segnale «per questo utente nessuna passkey è valida» (utente ' + stato.utente + '): la passkey può essere nata senza che il notaio ne sapesse l\'identificativo.');
-        } else {
-          scrivi('Nessun identificativo dell\'utente: nessuna passkey può essere nata, nessun segnale da mandare.');
-        }
+        // Il segnale va mandato prima di svuotare: gli identificativi stanno lì.
+        var esito = await segnalaGestore(stato);
         await svuotaMem();
         var dopo = await leggi(CHIAVE);
         if (dopo) throw errore('RiletturaDiversa', 'la memoria non si è svuotata');
         scrivi('Memoria svuotata e riletta: vuota.');
         mostra('Trovata una nascita lasciata a metà (' + nomePasso(stato.passo) +
-          ') in una sessione chiusa. Non vale più: la memoria è stata svuotata. Puoi ricominciare.', 'attesa');
+          ') in una sessione chiusa. Non vale più: la memoria è stata svuotata. Puoi ricominciare.' +
+          (esito === 'non mandato' ? ' Il browser non ha potuto togliere la passkey «' + stato.nome + '»: toglila tu dal gestore delle password.' : ''), 'attesa');
         bCrea.disabled = false;
         bAvanti.disabled = true;
       }
@@ -526,6 +532,119 @@
     }
   });
 
+  // ---------- Il segnale al gestore ----------
+  // Si guarda il dato, non il numero del passo.
+  // Identificativo della passkey: «questa passkey è sconosciuta».
+  // Solo identificativo dell'utente: «per questo utente nessuna passkey è valida» (la passkey può essere nata senza che il notaio lo sapesse).
+  // Restituisce: 'mandato', 'non mandato' (il browser non lo sa fare o ha dato errore), 'non serve'.
+  async function segnalaGestore(stato) {
+    var rpId = stato.dominio || location.hostname;
+    try {
+      if (stato.credenziale) {
+        if (typeof PublicKeyCredential === 'undefined' || !PublicKeyCredential.signalUnknownCredential) throw errore('FunzioneAssente', 'signalUnknownCredential assente');
+        await PublicKeyCredential.signalUnknownCredential({ rpId: rpId, credentialId: stato.credenziale });
+        scrivi('Segnale mandato al gestore: «questa passkey è sconosciuta» (' + stato.credenziale + ').');
+        return 'mandato';
+      }
+      if (stato.utente) {
+        if (typeof PublicKeyCredential === 'undefined' || !PublicKeyCredential.signalAllAcceptedCredentials) throw errore('FunzioneAssente', 'signalAllAcceptedCredentials assente');
+        await PublicKeyCredential.signalAllAcceptedCredentials({ rpId: rpId, userId: stato.utente, allAcceptedCredentialIds: [] });
+        scrivi('Segnale mandato al gestore: «per questo utente nessuna passkey è valida» (utente ' + stato.utente + ').');
+        return 'mandato';
+      }
+      scrivi('Nessun identificativo dell\'utente: nessuna passkey può essere nata, nessun segnale da mandare.');
+      return 'non serve';
+    } catch (e) {
+      scrivi('ERRORE [segnale-non-mandato] ' + e.name + ': ' + e.message + '. Se una passkey «' + (stato.nome || '') + '» è nata, va tolta a mano dal gestore.');
+      return 'non mandato';
+    }
+  }
+
+  // ---------- Passo 4: la passkey ----------
+  // Sale fisso della PRF (deciso 2/12): uguale per tutte le scatole, con la versione dentro, non si conserva.
+  var SALE_TESTO = 'tessel cassaforte versione 1';
+  async function sale() {
+    return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(SALE_TESTO)));
+  }
+  function daB64url(s) {
+    var b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+    var u = new Uint8Array(b.length);
+    for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    return u;
+  }
+
+  var bPk = document.getElementById('creaPk');
+  bPk.addEventListener('click', async function () {
+    bPk.disabled = true;
+    var stato, cred;
+    try {
+      stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'in nascita' || stato.passo !== 4 || !stato.utente) {
+        scrivi('Nessuna nascita al passo della passkey.'); return;
+      }
+    } catch (e) { problema(e, 'memoria'); return; }
+
+    // La creazione: se fallisce, la passkey non è nata e si riprova solo questo passo.
+    mostra('Conferma con l\'impronta, il volto o il PIN per creare la passkey di «' + stato.nome + '».', 'corso');
+    try {
+      if (typeof PublicKeyCredential === 'undefined' || !navigator.credentials) throw errore('BrowserNonAdatto', 'PublicKeyCredential assente');
+      var s1 = await sale();
+      cred = await navigator.credentials.create({
+        publicKey: {
+          challenge: casuale(32),
+          rp: { name: 'Tessel', id: location.hostname },
+          user: { id: daB64url(stato.utente), name: stato.nome, displayName: stato.nome },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }],   // solo P-256 (deciso 2/12)
+          authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
+          attestation: 'none',   // niente scheda tecnica del dispositivo: non serve alla scatola
+          timeout: 120000,
+          extensions: { prf: { eval: { first: s1 } } }
+        }
+      });
+    } catch (e) {
+      var t = traduci('passkey', e);
+      scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
+      mostra(t.testo + ' Puoi riprovare con «Crea la passkey».', 'no');
+      bPk.disabled = false;
+      return;
+    }
+
+    // Da qui la passkey esiste: se qualcosa fallisce, si segnala al gestore e la nascita si ferma.
+    var id = b64url(cred.rawId);
+    scrivi('Passkey creata: identificativo ' + id + '.');
+    try {
+      var r = cred.response;
+      var alg = r.getPublicKeyAlgorithm ? r.getPublicKeyAlgorithm() : null;
+      var spki = r.getPublicKey ? r.getPublicKey() : null;
+      if (!spki) throw errore('ChiaveAssente', 'getPublicKey vuoto');
+      if (alg !== -7) throw errore('TipoSbagliato', 'algoritmo ' + alg);
+      var est = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
+      var prf = est.prf || {};
+      // Il valore della PRF non si guarda e non si scrive: è un segreto, lo userà la prova del passo 5.
+      scrivi('PRF alla creazione: ' + (prf.enabled === true ? 'dichiarata' : prf.enabled === false ? 'dichiarata assente' : 'non dichiarata') +
+        ', valore ' + (prf.results && prf.results.first ? 'consegnato subito' : 'non consegnato') + ' (la prova vera è il passo 5).');
+      stato.credenziale = id;
+      stato.chiavePubblica = b64url(spki);
+      stato.algoritmo = alg;
+      stato.dominio = location.hostname;
+      stato.passo = 5;
+      stato.aggiornato = new Date().toISOString();
+      await scriviERileggi(CHIAVE, stato);
+      scrivi('Scritti e riletti: identificativo della passkey, chiave pubblica (' + spki.byteLength + ' byte), dominio ' + stato.dominio + '. Ora ' + nomePasso(5) + '.');
+      mostraNascita(stato, false);
+    } catch (e) {
+      stato.credenziale = id;
+      stato.dominio = location.hostname;
+      var esito = await segnalaGestore(stato);
+      try { await svuotaMem(); } catch (x) {}
+      togliSessione();
+      var ambito = (e.name === 'ChiaveAssente' || e.name === 'TipoSbagliato') ? 'passkey' : 'memoria';
+      problema(e, ambito);
+      if (esito === 'non mandato') statoEl.textContent += ' Il browser non ha potuto togliere la passkey «' + stato.nome + '»: toglila tu dal gestore delle password.';
+      bCrea.disabled = false;
+    }
+  });
+
   // ---------- Solo per la prova ----------
   bAvanti.addEventListener('click', async function () {
     try {
@@ -551,6 +670,8 @@
 
   bSvuota.addEventListener('click', async function () {
     try {
+      var vecchio = await leggi(CHIAVE);
+      if (vecchio && vecchio.segno === 'in nascita') await segnalaGestore(vecchio);
       await svuotaMem();
       togliSessione();
       chiudiAMano();
