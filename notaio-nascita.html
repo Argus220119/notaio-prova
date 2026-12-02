@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita, passi 1-4: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione. Versione 5.</p>
+  <p class="sotto">Costruzione della nascita, passi 1-4: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione. Versione 5.1.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -276,7 +276,7 @@
     mostra(testo, 'corso');
     bCrea.disabled = true;
     bAvanti.disabled = stato.passo >= PASSI.length;
-    if (stato.nome) scrivi('Nome: «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '.');
+    if (ripresa && stato.nome) scrivi('Nome: «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '.');
     if (stato.memoria === 'a mano') scrivi('Memoria: provata a mano.');
     else if (stato.cartella) scrivi('Cartella della memoria: «' + stato.cartella + '».');
   }
@@ -306,10 +306,14 @@
       } else {
         // Nascita lasciata a metà da una sessione chiusa: si butta e si ricomincia.
         scrivi('Sessione chiusa: la nascita a metà non vale più.');
-        if (stato.passo >= 4) {
-          scrivi('Qui il notaio vero manderebbe al gestore il segnale che toglie la passkey (passo 4 già fatto).');
+        // Si guarda il dato, non il numero del passo: se l'identificativo dell'utente esiste,
+        // la passkey può essere nata (anche se la nascita si è interrotta mentre nasceva).
+        if (stato.credenziale) {
+          scrivi('Qui il notaio vero manderebbe il segnale «questa passkey è sconosciuta» (identificativo della passkey conosciuto).');
+        } else if (stato.utente) {
+          scrivi('Qui il notaio vero manderebbe il segnale «per questo utente nessuna passkey è valida» (utente ' + stato.utente + '): la passkey può essere nata senza che il notaio ne sapesse l\'identificativo.');
         } else {
-          scrivi('Nessuna passkey ancora: nessun segnale da mandare.');
+          scrivi('Nessun identificativo dell\'utente: nessuna passkey può essere nata, nessun segnale da mandare.');
         }
         await svuotaMem();
         var dopo = await leggi(CHIAVE);
