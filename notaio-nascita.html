@@ -24,13 +24,14 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita, passi 1-5: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey. Versione 6.</p>
+  <p class="sotto">Costruzione della nascita, passi 1-6: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF. Versione 7.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
   <div class="riquadro">
     <button id="crea" data-testid="crea" disabled>Crea la scatola</button>
     <button id="creaPk" data-testid="crea-pk" style="display:none">Crea la passkey</button>
+    <button id="provaPrf" data-testid="prova-prf" style="display:none">Prova la cassaforte</button>
   </div>
 
   <div id="amano" class="riquadro" data-testid="amano" style="display:none">
@@ -237,6 +238,11 @@
       FileDiverso: ['amano-file-diverso', 'Il file caricato non è quello appena preparato (forse una copia vecchia). Ricarica il file appena salvato: a volte il telefono gli aggiunge «(1)» al nome.'],
       NonLetto: ['amano-non-letto', 'Il file scelto non si legge. Riprova a salvarlo e a ricaricarlo.']
     },
+    conferma: {
+      NotAllowedError: ['conferma-mancata', 'Non hai confermato con la passkey: hai annullato o è scaduto il tempo. Riprova con «Prova la cassaforte».'],
+      AbortError: ['conferma-interrotta', 'La conferma con la passkey è stata interrotta. Riprova.'],
+      SecurityError: ['passkey-dominio', 'La pagina non è sul suo indirizzo sicuro. Apri il notaio dal suo indirizzo.']
+    },
     prf: {
       PrfAssente: ['prf-assente', 'Il tuo gestore delle password non offre ciò che serve alla scatola. Usa il Gestore delle password di Google o Password di Apple.'],
       PrfInstabile: ['prf-instabile', 'Il tuo gestore delle password dà risposte diverse alla stessa domanda: la cassaforte non si riaprirebbe. Usa il Gestore delle password di Google o Password di Apple.'],
@@ -271,6 +277,7 @@
     // Se è la cartella, l'Utente può riprovare subito; se è la memoria del browser, no.
     bCrea.disabled = (ambito !== 'cartella');
     bPk.style.display = 'none';
+    bPrf.style.display = 'none';
     bAvanti.disabled = true;
   }
 
@@ -281,10 +288,13 @@
     mostra(testo, 'corso');
     bCrea.disabled = true;
     // Il passo finto non salta la passkey: dal passo 4 si va avanti solo creandola.
-    bAvanti.disabled = stato.passo >= PASSI.length || stato.passo === 4;
+    bAvanti.disabled = stato.passo >= PASSI.length || stato.passo === 4 || stato.passo === 5;
     var serve = stato.passo === 4 && !stato.credenziale;
     bPk.style.display = serve ? '' : 'none';
     bPk.disabled = !serve;
+    var servePrf = stato.passo === 5 && !!stato.credenziale;
+    bPrf.style.display = servePrf ? '' : 'none';
+    bPrf.disabled = !servePrf;
     if (ripresa && stato.nome) scrivi('Nome: «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '.');
     if (ripresa && stato.credenziale) scrivi('Passkey: identificativo ' + stato.credenziale + ', dominio ' + stato.dominio + '.');
     if (stato.memoria === 'a mano') scrivi('Memoria: provata a mano.');
@@ -294,6 +304,7 @@
   function mostraVuoto() {
     mostra('Nessuna scatola in questo browser. Premi «Crea la scatola».', 'attesa');
     bPk.style.display = 'none';
+    bPrf.style.display = 'none';
     bCrea.disabled = false;
     bAvanti.disabled = true;
   }
@@ -332,7 +343,7 @@
         scrivi('Memoria svuotata e riletta: vuota.');
         mostra('Trovata una nascita lasciata a metà (' + nomePasso(stato.passo) +
           ') in una sessione chiusa. Non vale più: la memoria è stata svuotata. Puoi ricominciare.' +
-          (esito === 'non mandato' ? ' Il browser non ha potuto togliere la passkey «' + stato.nome + '»: toglila tu dal gestore delle password.' : ''), 'attesa');
+          avvisoTolta(stato, esito), 'attesa');
         bCrea.disabled = false;
         bAvanti.disabled = true;
       }
@@ -560,6 +571,13 @@
     }
   }
 
+  // La frase per l'Utente dopo il segnale. Il browser può mostrare un suo avviso («passkey eliminata da questo sito»): va detto che è normale.
+  function avvisoTolta(stato, esito) {
+    if (esito === 'mandato' && stato.credenziale) return ' La passkey «' + stato.nome + '» di questa nascita è stata tolta: è normale, se il browser lo segnala puoi ignorare il suo avviso.';
+    if (esito === 'non mandato') return ' Il browser non ha potuto togliere la passkey «' + stato.nome + '»: toglila tu dal gestore delle password.';
+    return '';
+  }
+
   // ---------- Passo 4: la passkey ----------
   // Sale fisso della PRF (deciso 2/12): uguale per tutte le scatole, con la versione dentro, non si conserva.
   var SALE_TESTO = 'tessel cassaforte versione 1';
@@ -574,6 +592,9 @@
   }
 
   var bPk = document.getElementById('creaPk');
+  // Il valore della PRF consegnato alla creazione: solo nella memoria di lavoro della pagina, mai scritto.
+  // Se la pagina si ricarica si perde, e la prova lo chiede alla passkey (un tocco in più).
+  var prfCreazione = null;   // { credenziale, valore: Uint8Array }
   bPk.addEventListener('click', async function () {
     bPk.disabled = true;
     var stato, cred;
@@ -620,7 +641,8 @@
       if (alg !== -7) throw errore('TipoSbagliato', 'algoritmo ' + alg);
       var est = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
       var prf = est.prf || {};
-      // Il valore della PRF non si guarda e non si scrive: è un segreto, lo userà la prova del passo 5.
+      // Il valore della PRF non si scrive: è un segreto. Resta solo in memoria di lavoro per la prova del passo 5.
+      prfCreazione = (prf.results && prf.results.first) ? { credenziale: id, valore: new Uint8Array(prf.results.first) } : null;
       scrivi('PRF alla creazione: ' + (prf.enabled === true ? 'dichiarata' : prf.enabled === false ? 'dichiarata assente' : 'non dichiarata') +
         ', valore ' + (prf.results && prf.results.first ? 'consegnato subito' : 'non consegnato') + ' (la prova vera è il passo 5).');
       stato.credenziale = id;
@@ -640,10 +662,122 @@
       togliSessione();
       var ambito = (e.name === 'ChiaveAssente' || e.name === 'TipoSbagliato') ? 'passkey' : 'memoria';
       problema(e, ambito);
-      if (esito === 'non mandato') statoEl.textContent += ' Il browser non ha potuto togliere la passkey «' + stato.nome + '»: toglila tu dal gestore delle password.';
+      statoEl.textContent += avvisoTolta(stato, esito);
       bCrea.disabled = false;
     }
   });
+
+  // ---------- Passo 5: la prova della PRF (deciso 2/12: un tocco solo dove il valore arriva alla creazione) ----------
+  function uguali(a, b) {
+    if (a.length !== b.length) return false;
+    var d = 0;
+    for (var i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+    return d === 0;
+  }
+
+  // Una richiesta alla passkey con il sale fisso: restituisce il valore PRF, o null se non arriva.
+  async function chiediPrf(stato) {
+    var a = await navigator.credentials.get({
+      publicKey: {
+        challenge: casuale(32),
+        rpId: stato.dominio,
+        allowCredentials: [{ type: 'public-key', id: daB64url(stato.credenziale) }],
+        userVerification: 'required',
+        timeout: 120000,
+        extensions: { prf: { eval: { first: await sale() } } }
+      }
+    });
+    if (b64url(a.rawId) !== stato.credenziale) throw errore('PrfNonApre', 'ha risposto un\'altra passkey');
+    var est = a.getClientExtensionResults ? a.getClientExtensionResults() : {};
+    var v = est.prf && est.prf.results && est.prf.results.first;
+    return v ? new Uint8Array(v) : null;
+  }
+
+  // Dal valore PRF a una chiave di cifratura (HKDF, poi AES-GCM): la stessa strada che userà la cassaforte.
+  async function chiaveDa(valore) {
+    var base = await crypto.subtle.importKey('raw', valore, 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode('tessel cassaforte prova') },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+
+  var bPrf = document.getElementById('provaPrf');
+  bPrf.addEventListener('click', async function () {
+    bPrf.disabled = true;
+    var stato;
+    try {
+      stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'in nascita' || stato.passo !== 5 || !stato.credenziale) {
+        scrivi('Nessuna nascita al passo della prova della PRF.'); return;
+      }
+    } catch (e) { problema(e, 'memoria'); return; }
+
+    var primo = null, secondo = null;
+    // Le richieste alla passkey: se l'Utente annulla, non è un fallimento della PRF, si riprova.
+    try {
+      if (prfCreazione && prfCreazione.credenziale === stato.credenziale) {
+        primo = prfCreazione.valore;
+        scrivi('Controllo 1: il valore della creazione c\'è.');
+        mostra('Conferma ancora una volta con la passkey: è la prova della cassaforte.', 'corso');
+      } else {
+        scrivi('Il valore della creazione non c\'è (non consegnato, o pagina ricaricata): lo chiedo alla passkey, servono due conferme.');
+        mostra('Conferma due volte con la passkey: è la prova della cassaforte.', 'corso');
+        primo = await chiediPrf(stato);
+        if (!primo) throw errore('PrfAssente', 'nessun valore alla prima richiesta');
+        scrivi('Controllo 1: il valore c\'è (dalla prima richiesta).');
+      }
+      secondo = await chiediPrf(stato);
+    } catch (e) {
+      if (e.name === 'PrfNonApre' || e.name === 'PrfAssente') { await fallitaPrf(stato, e); return; }
+      var t = traduci('conferma', e);
+      scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
+      mostra(t.testo, 'no');
+      bPrf.disabled = false;
+      return;
+    }
+
+    // I tre controlli del pavimento.
+    try {
+      if (!secondo) throw errore('PrfAssente', 'nessun valore alla richiesta');
+      if (!uguali(primo, secondo)) throw errore('PrfInstabile', 'due valori diversi con lo stesso sale');
+      scrivi('Controllo 2: lo stesso valore due volte.');
+      var prova = casuale(32), iv = casuale(12);
+      var chiuso = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, await chiaveDa(primo), prova);
+      var aperto;
+      try { aperto = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, await chiaveDa(secondo), chiuso)); }
+      catch (x) { throw errore('PrfNonApre', 'decifratura fallita: ' + x.name); }
+      if (!uguali(aperto, prova)) throw errore('PrfNonApre', 'riaperto un valore diverso');
+      scrivi('Controllo 3: chiuso con il primo valore, riaperto con il secondo.');
+    } catch (e) {
+      await fallitaPrf(stato, e); return;
+    } finally {
+      if (primo) primo.fill(0);
+      if (secondo) secondo.fill(0);
+      prfCreazione = null;
+    }
+
+    try {
+      stato.prf = 'provata';
+      stato.passo = 6;
+      stato.aggiornato = new Date().toISOString();
+      await scriviERileggi(CHIAVE, stato);
+      scrivi('Prova della PRF riuscita, scritta e riletta (nessun valore conservato). Ora ' + nomePasso(6) + '.');
+      mostraNascita(stato, false);
+    } catch (e) {
+      await fallitaPrf(stato, e, 'memoria');
+    }
+  });
+
+  // La PRF non regge: segnale al gestore, memoria svuotata, nascita ferma.
+  async function fallitaPrf(stato, e, ambito) {
+    prfCreazione = null;
+    var esito = await segnalaGestore(stato);
+    try { await svuotaMem(); } catch (x) {}
+    togliSessione();
+    problema(e, ambito || 'prf');
+    statoEl.textContent += avvisoTolta(stato, esito);
+    bCrea.disabled = false;
+  }
 
   // ---------- Solo per la prova ----------
   bAvanti.addEventListener('click', async function () {
