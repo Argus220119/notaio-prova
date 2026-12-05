@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita, passi 1-7: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata. Versione 9.1.</p>
+  <p class="sotto">Costruzione della nascita, passi 1-7: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata. Versione 9.3.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -49,6 +49,7 @@
   <div class="riquadro prova">
     <strong>Solo per la prova</strong>
     <p><label><input type="checkbox" id="finto" data-testid="finto"> Fingi che la cartella manchi (passo 3ter)</label></p>
+    <p><label><input type="checkbox" id="rilettura" data-testid="rilettura"> Fingi che la rilettura del file di prova fallisca (passo 2)</label></p>
     <p><label><input type="checkbox" id="fermati" data-testid="fermati"> Fermati prima della preparazione (prova della ripresa)</label></p>
     <p><label><input type="checkbox" id="tieni" data-testid="tieni"> Tieni la nascita anche a scheda chiusa, dal passo 7 (prova della cassaforte)</label></p>
     <button id="riapri" class="secondario" data-testid="riapri" disabled>Cassaforte: riapri con la passkey</button>
@@ -75,6 +76,7 @@
       <option value="cartella|TypeError">Browser senza cartella scelta</option>
       <option value="cartella|NotAllowedError">Cartella: permesso negato</option>
       <option value="cartella|NoModificationAllowedError">Cartella in sola lettura</option>
+      <option value="cartella|NotReadableError">Cartella: rilettura impedita</option>
       <option value="cartella|NonTolta">Cartella: file di prova non tolto</option>
       <option value="passkey|BrowserNonAdatto">Browser senza passkey</option>
       <option value="passkey|InvalidStateError">Passkey già presente</option>
@@ -96,6 +98,7 @@
 
   <div class="riquadro">
     <strong>Registro</strong>
+    <button id="copiaReg" class="secondario" data-testid="copia-registro">Copia il registro</button>
     <div id="registro" data-testid="registro"></div>
   </div>
 
@@ -230,6 +233,7 @@
       RiletturaDiversa: ['cartella-rilettura', 'Il file riletto dalla cartella è diverso da quello scritto: la cartella non è affidabile. Scegline un\'altra.'],
       NonTolta: ['cartella-non-tolta', 'Nella cartella è rimasto un file di prova che il notaio non è riuscito a togliere (si chiama Tessel-file-di-prova-LEGGIMI-…). Toglilo tu e riprova, oppure scegli un\'altra cartella.'],
       FunzioneAssente: ['cartella-assente', 'Questo browser non sa scrivere in una cartella scelta da te.'],
+      NotReadableError: ['cartella-non-rilegge', 'Il dispositivo non ha lasciato rileggere il file di prova. Di solito è un intoppo di un istante: riprova.'],
       NotFoundError: ['cartella-sparita', 'La cartella non si trova più: forse è stata spostata o cancellata. Scegline un\'altra.']
     },
     passkey: {
@@ -478,16 +482,28 @@
   async function provaCartella(cartella) {
     var fp = fileDiProva(), nome = fp.nome, contenuto = fp.contenuto;
     var fh = await cartella.getFileHandle(nome, { create: true });
-    var w = await fh.createWritable();
-    await w.write(contenuto);
-    await w.close();
-    scrivi('Scritto il file di prova «' + nome + '».');
-    var letto = await (await fh.getFile()).text();
-    if (letto !== contenuto) {
-      try { await cartella.removeEntry(nome); } catch (x) {}
-      throw errore('RiletturaDiversa', 'il file riletto è diverso da quello scritto');
+    // Da qui il file può esistere: se un controllo fallisce, il notaio prova sempre a toglierlo
+    // prima di dire il problema (candidato 5/12). Se non ci riesce, il file resta ma si spiega da solo.
+    try {
+      var w = await fh.createWritable();
+      await w.write(contenuto);
+      await w.close();
+      scrivi('Scritto il file di prova «' + nome + '».');
+      if (document.getElementById('rilettura').checked) {
+        throw errore('NotReadableError', 'finto: rilettura fallita');
+      }
+      var letto = await (await fh.getFile()).text();
+      if (letto !== contenuto) throw errore('RiletturaDiversa', 'il file riletto è diverso da quello scritto');
+      scrivi('Riletto e confrontato: uguale.');
+    } catch (e) {
+      try {
+        await cartella.removeEntry(nome);
+        scrivi('Controllo fallito: il file di prova è stato tolto prima di fermarsi.');
+      } catch (x) {
+        scrivi('Controllo fallito, e il file di prova non si è potuto togliere (' + x.name + '): resta nella cartella, ma si spiega da solo.');
+      }
+      throw e;
     }
-    scrivi('Riletto e confrontato: uguale.');
     try { await cartella.removeEntry(nome); }
     catch (x) { throw errore('NonTolta', 'removeEntry: ' + x.name + ' ' + x.message); }
     var ancora = true;
@@ -1337,6 +1353,23 @@
   document.getElementById('simula').addEventListener('click', function () {
     var v = document.getElementById('simulato').value.split('|');
     mostraMsg(v[0], errore(v[1], 'simulato'));
+  });
+
+  // Solo per la prova: copia il registro, comodo sul telefono.
+  var bCopia = document.getElementById('copiaReg');
+  bCopia.addEventListener('click', async function () {
+    var testo = reg.textContent;
+    try {
+      await navigator.clipboard.writeText(testo);
+    } catch (e) {
+      // Riserva: seleziona il testo, così basta «Copia» del sistema.
+      var r = document.createRange(); r.selectNodeContents(reg);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      bCopia.textContent = 'Testo selezionato: usa «Copia»';
+      return;
+    }
+    bCopia.textContent = 'Copiato ✓';
+    setTimeout(function () { bCopia.textContent = 'Copia il registro'; }, 2000);
   });
 
   apertura().catch(function (e) { problema(e, 'memoria'); });
