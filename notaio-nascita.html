@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita, passi 1-7: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata. Versione 9.</p>
+  <p class="sotto">Costruzione della nascita, passi 1-7: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata. Versione 9.1.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -228,7 +228,7 @@
       InvalidModificationError: ['cartella-sola-lettura', 'In questa cartella non si può scrivere. Scegline un\'altra.'],
       SecurityError: ['cartella-protetta', 'Questa cartella è protetta dal sistema. Scegline un\'altra, per esempio in Documenti.'],
       RiletturaDiversa: ['cartella-rilettura', 'Il file riletto dalla cartella è diverso da quello scritto: la cartella non è affidabile. Scegline un\'altra.'],
-      NonTolta: ['cartella-non-tolta', 'Nella cartella è rimasto un file di prova che il notaio non è riuscito a togliere (si chiama tessel-prova-…). Toglilo tu e riprova, oppure scegli un\'altra cartella.'],
+      NonTolta: ['cartella-non-tolta', 'Nella cartella è rimasto un file di prova che il notaio non è riuscito a togliere (si chiama Tessel-file-di-prova-LEGGIMI-…). Toglilo tu e riprova, oppure scegli un\'altra cartella.'],
       FunzioneAssente: ['cartella-assente', 'Questo browser non sa scrivere in una cartella scelta da te.'],
       NotFoundError: ['cartella-sparita', 'La cartella non si trova più: forse è stata spostata o cancellata. Scegline un\'altra.']
     },
@@ -455,13 +455,28 @@
     return stato;
   }
 
+  // ---------- Il file di prova: si spiega da solo (deciso 5/12) ----------
+  // Nome con LEGGIMI e una parte a sorte (non sovrascrive file dell'Utente); dentro, che cos'è e che si può eliminare.
+  // Non porta niente della scatola. Le parole sono un segnaposto della lingua.
+  function fileDiProva() {
+    var id = nuovoId();
+    var ora = new Date();
+    var quando = ora.toLocaleDateString('it-IT') + ' alle ' + ora.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    return {
+      nome: 'Tessel-file-di-prova-LEGGIMI-' + id.slice(0, 8) + '.txt',
+      contenuto: 'File di prova di Tessel.\n' +
+        'Creato il ' + quando + ', mentre nasceva una scatola, solo per provare che il salvataggio funziona.\n' +
+        'Non contiene niente della scatola né di chi l\'ha creata.\n' +
+        'Non serve più: puoi eliminarlo.\n' +
+        '(codice di controllo: ' + id + ')\n'
+    };
+  }
+
   // ---------- Passo 2: la cartella scelta ----------
   // Si prova e basta: dove la funzione manca, il browser risponde con un TypeError.
   // Si scrive un file di prova, si rilegge, si confronta, si toglie e si controlla che non ci sia più.
   async function provaCartella(cartella) {
-    var nome = 'tessel-prova-' + nuovoId().slice(0, 8) + '.txt';
-    var contenuto = 'Prova del notaio di Tessel, ' + new Date().toISOString() + '\n' + nuovoId() +
-      '\nQuesto file si può buttare.\n';
+    var fp = fileDiProva(), nome = fp.nome, contenuto = fp.contenuto;
     var fh = await cartella.getFileHandle(nome, { create: true });
     var w = await fh.createWritable();
     await w.write(contenuto);
@@ -534,10 +549,7 @@
   var am = null;   // { nome, contenuto, file }
 
   function avviaAMano() {
-    var id = nuovoId();
-    var nome = 'tessel-prova-' + id.slice(0, 8) + '.txt';
-    var contenuto = 'Prova del notaio di Tessel, ' + new Date().toISOString() + '\n' + id +
-      '\nQuesto file si può buttare.\n';
+    var fp = fileDiProva(), nome = fp.nome, contenuto = fp.contenuto;
     am = { nome: nome, contenuto: contenuto,
            file: new File([contenuto], nome, { type: 'text/plain' }) };
     amIn.value = '';
