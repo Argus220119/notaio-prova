@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata. Versione 9.4.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta. Versione 10.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -35,6 +35,19 @@
     <button id="creaPk" data-testid="crea-pk" style="display:none">Crea la passkey</button>
     <button id="provaPrf" data-testid="prova-prf" style="display:none">Conferma: cassaforte e Nascita</button>
     <button id="rifaiNascita" data-testid="rifai-nascita" style="display:none">Rifai la Nascita</button>
+  </div>
+
+  <div id="frase" class="riquadro" data-testid="frase" style="display:none">
+    <strong>La frase segreta</strong>
+    <p>Il notaio tira a sorte un codice. Chiude le chiavi che andranno sul foglio della scatola: senza il codice, chi trova il foglio vede solo la Nascita. Scrivilo a mano o stampalo, e tienilo in un posto diverso dal foglio. Il notaio non lo conserva: se lo perdi, il foglio non serve più.</p>
+    <button id="fraseFai" data-testid="frase-fai">Prepara la frase</button>
+    <div id="fraseCodice" data-testid="frase-codice" style="display:none;font-family:ui-monospace,monospace;font-size:1.5rem;letter-spacing:.06em;margin:12px 0;padding:10px;background:#fff;border:1px solid #ccc;border-radius:8px;text-align:center"></div>
+    <button id="fraseScritto" data-testid="frase-scritto" style="display:none">L'ho scritto</button>
+    <div id="fraseRiscriviBox" style="display:none">
+      <p>Riscrivi il codice da ciò che hai annotato (maiuscole o minuscole, con o senza trattini):</p>
+      <input id="fraseRiscrivi" data-testid="frase-riscrivi" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font-family:ui-monospace,monospace;font-size:1.1rem;padding:8px;width:100%;max-width:320px;box-sizing:border-box">
+      <button id="fraseControlla" data-testid="frase-controlla">Controlla</button>
+    </div>
   </div>
 
   <div id="amano" class="riquadro" data-testid="amano" style="display:none">
@@ -55,6 +68,7 @@
     <p><label><input type="checkbox" id="fermati" data-testid="fermati"> Fermati prima della preparazione (prova della ripresa)</label></p>
     <p><label><input type="checkbox" id="tieni" data-testid="tieni"> Tieni la nascita anche a scheda chiusa, dal passo 7 (prova della cassaforte)</label></p>
     <button id="riapri" class="secondario" data-testid="riapri" disabled>Cassaforte: riapri con la passkey</button>
+    <p><label><input type="checkbox" id="senzaFrase" data-testid="senza-frase"> Senza frase: la lingua la rende facoltativa e l'Utente non la mette (passo 8)</label></p>
     <p><label><input type="checkbox" id="altera" data-testid="altera"> Altera un byte della Nascita (solo per «verifica di nuovo»)</label></p>
     <button id="mostraNascitaBtn" class="secondario" data-testid="mostra-nascita" disabled>Mostra la Nascita</button>
     <button id="verificaNascita" class="secondario" data-testid="verifica-nascita" disabled>Nascita: verifica di nuovo</button>
@@ -92,6 +106,9 @@
       <option value="nascita|RecuperoNonFirma">Chiave di recupero che non firma</option>
       <option value="nascita|FirmaNonTorna">Nascita: firma che non torna</option>
       <option value="nascita|NascitaDiversa">Nascita diversa dai dati della scatola</option>
+      <option value="frase|FraseForma">Frase: codice incompleto</option>
+      <option value="frase|FraseNonApre">Frase: codice che non apre</option>
+      <option value="frase|BustaDiversa">Frase: chiavi diverse dalla Nascita</option>
       <option value="passkey|ErroreMaiVisto">Errore mai visto</option>
     </select>
     <button id="simula" class="secondario" data-testid="simula">Simula</button>
@@ -279,6 +296,12 @@
       RecuperoNonFirma: ['recupero-non-firma', 'La chiave di recupero appena preparata non firma come dovrebbe: la scatola non può nascere qui. Riprova; se si ripete, usa un altro browser.'],
       FirmaNonTorna: ['nascita-firma-non-torna', 'La firma della Nascita non torna: la scatola non può nascere qui. Riprova; se si ripete, usa un altro browser o un altro gestore delle password.'],
       NascitaDiversa: ['nascita-diversa', 'La Nascita riletta non corrisponde ai dati della scatola: la scatola non può nascere qui. Riprova.']
+    },
+    frase: {
+      FraseForma: ['frase-forma', 'Il codice ha quattro blocchi da cinque: lettere, numeri, lettere, numeri. Controlla di averlo riscritto tutto.'],
+      FraseNonApre: ['frase-non-apre', 'Questo codice non apre: controlla di averlo ricopiato giusto, carattere per carattere, e riprova.'],
+      BustaDiversa: ['frase-busta-diversa', 'Le chiavi chiuse dalla frase non sono quelle della Nascita. Non è un errore tuo: premi «Prepara la frase» per rifarla.'],
+      NotSupportedError: ['frase-non-supportata', 'Questo browser non sa fare il calcolo che protegge la frase. Aggiornalo, oppure usa Chrome, Edge, Safari o Firefox recenti.']
     }
   };
 
@@ -311,6 +334,7 @@
     bPk.style.display = 'none';
     bPrf.style.display = 'none';
     bRifai.style.display = 'none';
+    fraseNascosta();
     bAvanti.disabled = true;
   }
 
@@ -321,7 +345,7 @@
     mostra(testo, 'corso');
     bCrea.disabled = true;
     // Il passo finto non salta passkey, PRF, cassaforte e Nascita: dal passo 4 al 7 si va avanti solo facendoli.
-    bAvanti.disabled = stato.passo >= PASSI.length || (stato.passo >= 4 && stato.passo <= 7);
+    bAvanti.disabled = stato.passo >= PASSI.length || (stato.passo >= 4 && stato.passo <= 8);
     var serve = stato.passo === 4 && !stato.credenziale;
     bPk.style.display = serve ? '' : 'none';
     bPk.disabled = !serve;
@@ -336,6 +360,7 @@
     bRifai.disabled = !serveRifai;
     bMostraN.disabled = !stato.nascita;
     bVerificaN.disabled = !stato.nascita;
+    mostraFrase(stato);
     if (stato.nascita) {
       testo += ' Nascita firmata e verificata.';
       mostra(testo, 'corso');
@@ -356,6 +381,7 @@
     bRiapri.disabled = true;
     bMostraN.disabled = true;
     bVerificaN.disabled = true;
+    fraseNascosta();
     bCrea.disabled = false;
     bAvanti.disabled = true;
   }
@@ -946,10 +972,11 @@
       await verificaNascita(riletto.nascita, null);
       controllaContro(riletto);
       recuperoLavoro = { privata: rec.privata, pubblica: rec.pubblica };
-      scrivi('Nascita firmata, scritta, riletta e verificata: ' + pesoNascita(riletto.nascita) + '. La parte privata di recupero resta solo nella memoria di lavoro, mai scritta. Ora ' + nomePasso(8) + '.');
+      cifraturaLavoro = chiave.slice();
+      scrivi('Nascita firmata, scritta, riletta e verificata: ' + pesoNascita(riletto.nascita) + '. La parte privata di recupero, e una copia della chiave di cifratura per il foglio, restano solo nella memoria di lavoro, mai scritte. Ora ' + nomePasso(8) + '.');
       mostraNascita(stato, false);
     } catch (e) {
-      recuperoLavoro = null;
+      dimenticaLavoro();
       await fallitaPrf(stato, e, MESSAGGI.cassaforte[e.name] ? 'cassaforte' : (MESSAGGI.nascita[e.name] ? 'nascita' : 'memoria'));
     } finally {
       if (chiave) chiave.fill(0);
@@ -961,6 +988,15 @@
   // La parte privata della chiave di recupero: solo nella memoria di lavoro, mai scritta (deciso 2/12).
   // Se la pagina si ricarica si perde, e la Nascita si rifà (candidato 2/12).
   var recuperoLavoro = null;   // { privata: CryptoKey, pubblica: b64url }
+  // Versione 10: anche una copia della chiave di cifratura, solo nella memoria di lavoro fino al foglio
+  // (candidato 5/12): serve a chiuderla nella busta della frase senza un tocco in più.
+  var cifraturaLavoro = null;  // Uint8Array(32)
+  function dimenticaLavoro() {
+    recuperoLavoro = null;
+    if (cifraturaLavoro) cifraturaLavoro.fill(0);
+    cifraturaLavoro = null;
+    if (typeof dimenticaFrase === 'function') dimenticaFrase();
+  }
   var REGOLE = 'segnaposto-0';   // versione delle regole: segnaposto
 
   function concatena(a, b) {
@@ -1076,10 +1112,12 @@
 
   // Dopo una ricarica la parte privata di recupero non c'è più: la Nascita vecchia si butta (candidato 2/12).
   async function nascitaSenzaRecupero(stato) {
-    if (!stato.nascita || recuperoLavoro) return stato;
-    scrivi('La parte privata della chiave di recupero non c\'è più (pagina ricaricata): la Nascita vecchia si butta e si rifà con un tocco. Passkey, PRF e cassaforte restano.');
+    if (!stato.nascita || (recuperoLavoro && cifraturaLavoro)) return stato;
+    dimenticaLavoro();
+    scrivi('La parte privata della chiave di recupero non c\'è più (pagina ricaricata): la Nascita vecchia, e la frase se c\'era, si buttano e si rifanno con un tocco. Passkey, PRF e cassaforte restano.');
     stato.nascita = null;
     stato.recuperoPubblica = null;
+    stato.frase = null;
     stato.passo = 7;
     stato.aggiornato = new Date().toISOString();
     await scriviERileggi(CHIAVE, stato);
@@ -1104,7 +1142,8 @@
     }
     try {
       mostra('Conferma con la passkey per firmare di nuovo la Nascita di «' + stato.nome + '».', 'corso');
-      risposta = await chiediPasskey(stato, comp.impronta, false);
+      // Versione 10: lo stesso tocco chiede anche la PRF, per riaprire la cassaforte e riavere la chiave di cifratura per il foglio.
+      risposta = await chiediPasskey(stato, comp.impronta, true);
     } catch (e) {
       var t = traduci('conferma', e);
       scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
@@ -1112,7 +1151,13 @@
       bRifai.disabled = false;
       return;
     }
+    var chiaveR = null;
     try {
+      if (!risposta.valore) throw errore('PrfAssente', 'nessun valore PRF nel tocco della Nascita rifatta');
+      chiaveR = await apriCassaforte(risposta.valore, stato.cassaforte, stato.credenziale);
+      var coppiaR = await coppiaDa(chiaveR);
+      if (coppiaR.pubblica !== stato.cifraturaPubblica) throw errore('CoppiaInstabile', 'la coppia rifatta dalla cassaforte non è quella della scatola');
+      scrivi('Cassaforte riaperta nello stesso tocco: chiave di cifratura ripresa per il foglio, coppia uguale.');
       stato.recuperoPubblica = rec.pubblica;
       stato.nascita = { testo: b64url(comp.byte), clientData: risposta.busta.clientData, authData: risposta.busta.authData, firma: risposta.busta.firma };
       stato.passo = 8;
@@ -1122,13 +1167,221 @@
       await verificaNascita(riletto.nascita, null);
       controllaContro(riletto);
       recuperoLavoro = { privata: rec.privata, pubblica: rec.pubblica };
+      cifraturaLavoro = chiaveR.slice();
       scrivi('Nascita rifatta, firmata, scritta, riletta e verificata: ' + pesoNascita(riletto.nascita) + '. Ora ' + nomePasso(8) + '.');
       mostraNascita(stato, false);
     } catch (e) {
-      recuperoLavoro = null;
-      await fallitaPrf(stato, e, MESSAGGI.nascita[e.name] ? 'nascita' : 'memoria');
+      dimenticaLavoro();
+      await fallitaPrf(stato, e, MESSAGGI.nascita[e.name] ? 'nascita' : (MESSAGGI.cassaforte[e.name] ? 'cassaforte' : (MESSAGGI.prf[e.name] ? 'prf' : 'memoria')));
+    } finally {
+      if (chiaveR) chiaveR.fill(0);
+      if (risposta && risposta.valore) risposta.valore.fill(0);
     }
   });
+
+  // ---------- Passo 8: la frase segreta (versione 10) ----------
+  // Codice a sorte (candidato 5/12 notte): quattro blocchi da cinque, lettere e numeri alternati, circa 80 bit.
+  // Derivazione lenta (decisa 5/12 notte): PBKDF2, SHA-256, 600.000 ripetizioni, sale a sorte di 16 byte, versione.
+  // Busta sola (decisa 5/12): chiave di cifratura (32 byte) e parte privata di recupero (32 byte) insieme.
+  // Legata alla Nascita (decisa 5/12): impronta della Nascita, versione e sale entrano come dati aggiunti.
+  // Il codice non si scrive da nessuna parte: sta solo nella memoria di lavoro finché l'Utente lo riscrive.
+  var FRASE_VERSIONE = 1;
+  var FRASE_RIPETIZIONI = 600000;
+  var FRASE_ETICHETTA = 'tessel foglio busta versione ';
+  var NUMERI = '0123456789';
+  var codiceLavoro = null;   // il codice mostrato, finché l'Utente non l'ha riscritto
+  var bustaLavoro = null;    // la busta chiusa, per il foglio (versione 11): solo nella memoria di lavoro
+  var fraseBox = document.getElementById('frase');
+  var bFraseFai = document.getElementById('fraseFai');
+  var fraseCodiceEl = document.getElementById('fraseCodice');
+  var bFraseScritto = document.getElementById('fraseScritto');
+  var fraseRiscriviBox = document.getElementById('fraseRiscriviBox');
+  var fraseInput = document.getElementById('fraseRiscrivi');
+  var bFraseControlla = document.getElementById('fraseControlla');
+
+  function dimenticaFrase() {
+    codiceLavoro = null;
+    bustaLavoro = null;
+    if (fraseCodiceEl) fraseCodiceEl.textContent = '';
+    if (fraseInput) fraseInput.value = '';
+  }
+  function fraseNascosta() {
+    fraseBox.style.display = 'none';
+  }
+  function mostraFrase(stato) {
+    var serve = stato.passo === 8 && !!stato.nascita;
+    fraseBox.style.display = serve ? '' : 'none';
+    if (!serve) return;
+    bFraseFai.style.display = codiceLavoro ? 'none' : '';
+    bFraseFai.disabled = false;
+    fraseCodiceEl.style.display = 'none';
+    bFraseScritto.style.display = 'none';
+    fraseRiscriviBox.style.display = codiceLavoro ? '' : 'none';
+  }
+
+  function codiceASorte() {
+    function blocco(alfabeto) { var b = ''; for (var i = 0; i < 5; i++) b += alfabeto.charAt(sorte(alfabeto.length)); return b; }
+    return [blocco(LETTERE), blocco(NUMERI), blocco(LETTERE), blocco(NUMERI)];
+  }
+  // Ciò che l'Utente riscrive -> i 20 caratteri del codice. Il tipo del blocco scioglie le confusioni:
+  // nei blocchi di lettere 0 vale O e 1 vale I; nei blocchi di numeri O vale 0, I e L valgono 1.
+  function normalizza(t) {
+    var c = String(t || '').toUpperCase().replace(/[\s\-_.]/g, '');
+    if (c.length !== 20) throw errore('FraseForma', 'lunghezza ' + c.length + ' invece di 20');
+    var out = '';
+    for (var i = 0; i < 20; i++) {
+      var ch = c.charAt(i), lettere = (Math.floor(i / 5) % 2) === 0;
+      if (lettere) { if (ch === '0') ch = 'O'; if (ch === '1') ch = 'I'; if (LETTERE.indexOf(ch) < 0) throw errore('FraseForma', 'al posto ' + (i + 1) + ' serve una lettera'); }
+      else { if (ch === 'O') ch = '0'; if (ch === 'I' || ch === 'L') ch = '1'; if (NUMERI.indexOf(ch) < 0) throw errore('FraseForma', 'al posto ' + (i + 1) + ' serve un numero'); }
+      out += ch;
+    }
+    return out;
+  }
+
+  async function chiaveDaFrase(codice, sale) {
+    var base;
+    try { base = await crypto.subtle.importKey('raw', new TextEncoder().encode(codice), 'PBKDF2', false, ['deriveKey']); }
+    catch (e) { throw errore('NotSupportedError', 'PBKDF2: ' + e.name); }
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sale, iterations: FRASE_RIPETIZIONI },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  function datiAggiunti(impronta, versione, sale) {
+    return concatena(concatena(new TextEncoder().encode(FRASE_ETICHETTA + versione), impronta), sale);
+  }
+  async function improntaNascita(stato) { return sha256(daB64url(stato.nascita.testo)); }
+
+  // Chiude la busta. Senza frase (la lingua la rende facoltativa e l'Utente non la mette): segreti in chiaro (deciso 29/11).
+  async function chiudiBusta(stato, codice) {
+    var jwk = await crypto.subtle.exportKey('jwk', recuperoLavoro.privata);
+    var d = daB64url(jwk.d);
+    var dentro = concatena(cifraturaLavoro, d);
+    d.fill(0);
+    try {
+      if (!codice) return { versione: FRASE_VERSIONE, frase: false, chiaro: b64url(dentro) };
+      var sale = casuale(16), iv = casuale(12), t0 = performance.now();
+      var k = await chiaveDaFrase(codice, sale);
+      var chiuso = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: datiAggiunti(await improntaNascita(stato), FRASE_VERSIONE, sale) }, k, dentro);
+      scrivi('Derivazione lenta (PBKDF2, SHA-256, ' + FRASE_RIPETIZIONI + ' ripetizioni): ' + ((performance.now() - t0) / 1000).toFixed(2) + ' s.');
+      return { versione: FRASE_VERSIONE, frase: true, ripetizioni: FRASE_RIPETIZIONI, sale: b64url(sale), iv: b64url(iv), chiuso: b64url(chiuso) };
+    } finally { dentro.fill(0); }
+  }
+
+  // Apre la busta come farà il foglio al recupero, e controlla che le chiavi siano quelle della Nascita.
+  async function apriBusta(stato, busta, codice) {
+    var dentro;
+    if (!busta.frase) dentro = daB64url(busta.chiaro);
+    else {
+      var sale = daB64url(busta.sale), t0 = performance.now();
+      var k = await chiaveDaFrase(codice, sale);
+      try {
+        dentro = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: daB64url(busta.iv), additionalData: datiAggiunti(await improntaNascita(stato), busta.versione, sale) }, k, daB64url(busta.chiuso)));
+      } catch (e) { throw errore('FraseNonApre', 'la busta non si apre (' + e.name + '), ' + ((performance.now() - t0) / 1000).toFixed(2) + ' s'); }
+    }
+    try {
+      if (dentro.length !== 64) throw errore('BustaDiversa', 'dentro ' + dentro.length + ' byte');
+      var n = JSON.parse(new TextDecoder().decode(daB64url(stato.nascita.testo)));
+      // 1. La chiave di cifratura ridà la coppia scritta nella Nascita.
+      var coppia = await coppiaDa(dentro.slice(0, 32));
+      if (coppia.pubblica !== n.cifratura.chiave) throw errore('BustaDiversa', 'la coppia di cifratura non è quella della Nascita');
+      // 2. La parte privata di recupero, con la parte pubblica della Nascita, firma.
+      var pubRaw = daB64url(n.recupero.chiave);
+      var priv;
+      try {
+        priv = await crypto.subtle.importKey('jwk',
+          { kty: 'EC', crv: 'P-256', d: b64url(dentro.slice(32, 64)), x: b64url(pubRaw.slice(1, 33)), y: b64url(pubRaw.slice(33, 65)), ext: false },
+          { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+      } catch (e) { throw errore('BustaDiversa', 'la chiave di recupero non combacia con la Nascita (' + e.name + ')'); }
+      var m = casuale(32);
+      var f = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, priv, m);
+      var pub = await crypto.subtle.importKey('raw', pubRaw, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+      if (!(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, f, m))) throw errore('BustaDiversa', 'la chiave di recupero non firma per la Nascita');
+    } finally { dentro.fill(0); }
+  }
+
+  bFraseFai.addEventListener('click', async function () {
+    bFraseFai.disabled = true;
+    msg.textContent = ''; msg.className = 'attesa';
+    var stato;
+    try {
+      stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'in nascita' || stato.passo !== 8 || !stato.nascita || !recuperoLavoro || !cifraturaLavoro) {
+        scrivi('Nessuna nascita al passo della frase.'); bFraseFai.disabled = false; return;
+      }
+      dimenticaFrase();
+      if (document.getElementById('senzaFrase').checked) {
+        scrivi('PROVA: senza frase. Le chiavi andranno sul foglio in chiaro (deciso 29/11, se la lingua rende la frase facoltativa).');
+        var bustaC = await chiudiBusta(stato, null);
+        await apriBusta(stato, bustaC, null);
+        await fraseFatta(stato, bustaC);
+        return;
+      }
+      var blocchi = codiceASorte();
+      codiceLavoro = blocchi.join('');
+      bustaLavoro = await chiudiBusta(stato, codiceLavoro);
+      scrivi('Busta chiusa: 64 byte dentro, ' + daB64url(bustaLavoro.chiuso).length + ' byte chiusi, sale ' + bustaLavoro.sale + ', legata all\'impronta della Nascita. Il codice non è nel registro.');
+      fraseCodiceEl.textContent = blocchi.join('-');
+      fraseCodiceEl.style.display = '';
+      bFraseFai.style.display = 'none';
+      bFraseScritto.style.display = '';
+      mostra('Scrivi il codice e tienilo in un posto diverso dal foglio. Poi premi «L\'ho scritto».', 'corso');
+    } catch (e) {
+      dimenticaFrase();
+      mostraFraseErrore(e);
+      bFraseFai.style.display = '';
+      bFraseFai.disabled = false;
+    }
+  });
+
+  bFraseScritto.addEventListener('click', function () {
+    fraseCodiceEl.textContent = '';
+    fraseCodiceEl.style.display = 'none';
+    bFraseScritto.style.display = 'none';
+    fraseRiscriviBox.style.display = '';
+    fraseInput.value = '';
+    fraseInput.focus();
+    scrivi('Codice tolto dallo schermo: ora l\'Utente lo riscrive da ciò che ha annotato.');
+    mostra('Riscrivi il codice da ciò che hai annotato, poi premi «Controlla».', 'corso');
+  });
+
+  bFraseControlla.addEventListener('click', async function () {
+    bFraseControlla.disabled = true;
+    var stato;
+    try {
+      stato = await leggi(CHIAVE);
+      if (!stato || stato.passo !== 8 || !bustaLavoro) { scrivi('Nessuna frase da controllare.'); return; }
+      var scritto = normalizza(fraseInput.value);
+      // Il codice riscritto apre la busta da solo, come farà al recupero: non lo si confronta con quello mostrato.
+      await apriBusta(stato, bustaLavoro, scritto);
+      scrivi('Il codice riscritto apre la busta; dentro la chiave di cifratura dà la coppia della Nascita, e la chiave di recupero firma per la Nascita.');
+      await fraseFatta(stato, bustaLavoro);
+    } catch (e) {
+      mostraFraseErrore(e);
+    } finally {
+      bFraseControlla.disabled = false;
+    }
+  });
+
+  function mostraFraseErrore(e) {
+    var t = traduci(MESSAGGI.frase[e.name] ? 'frase' : 'memoria', e);
+    scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
+    mostra(t.testo, 'no');
+    if (e.name === 'BustaDiversa') { dimenticaFrase(); mostraFrase({ passo: 8, nascita: true }); }
+  }
+
+  async function fraseFatta(stato, busta) {
+    // Si scrive solo che il passo è fatto e come: né il codice né la busta (la busta va sul foglio, versione 11).
+    stato.frase = { versione: busta.versione, conFrase: !!busta.frase };
+    stato.passo = 9;
+    stato.aggiornato = new Date().toISOString();
+    await scriviERileggi(CHIAVE, stato);
+    bustaLavoro = busta;
+    codiceLavoro = null;
+    fraseInput.value = '';
+    var peso = busta.frase ? (16 + 12 + daB64url(busta.chiuso).length) : 64;
+    scrivi('Frase fatta: ' + (busta.frase ? 'codice dimenticato dal notaio; ' : 'senza frase; ') + 'busta pronta per il foglio, ' + peso + ' byte' + (busta.frase ? ' (sale 16, iv 12, chiusi ' + daB64url(busta.chiuso).length + ')' : ' in chiaro') + ', solo nella memoria di lavoro. Ora ' + nomePasso(9) + ' (versione 11).');
+    mostraNascita(stato, false);
+    mostra('Frase fatta. Il prossimo passo, il foglio, arriva con la versione 11.', 'ok');
+  }
 
   // ---------- Solo per la prova: vedere e riverificare la Nascita ----------
   var bMostraN = document.getElementById('mostraNascitaBtn');
@@ -1259,7 +1512,7 @@
   // La PRF non regge: segnale al gestore, memoria svuotata, nascita ferma.
   async function fallitaPrf(stato, e, ambito) {
     prfCreazione = null;
-    recuperoLavoro = null;
+    dimenticaLavoro();
     if (!stato) { problema(e, ambito || 'memoria'); return; }
     var esito = await segnalaGestore(stato);
     try { await svuotaMem(); } catch (x) {}
@@ -1299,7 +1552,7 @@
       await svuotaMem();
       togliSessione();
       chiudiAMano();
-      recuperoLavoro = null;
+      dimenticaLavoro();
       scrivi('Memoria svuotata a mano.');
       mostraVuoto();
     } catch (e) { problema(e, 'memoria'); }
