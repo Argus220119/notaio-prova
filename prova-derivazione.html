@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prova · derivazione lenta</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 16px; background: #f6f6f4; color: #1d1d1b; line-height: 1.4; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  p.sotto { margin: 0 0 16px; color: #555; font-size: .9rem; }
+  .riquadro { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+  button { font-size: 1.05rem; padding: 12px 16px; border-radius: 8px; border: 1px solid #333; background: #1d1d1b; color: #fff; margin: 4px 6px 4px 0; }
+  button.secondario { background: #fff; color: #1d1d1b; }
+  button:disabled { opacity: .4; }
+  #stato { font-size: 1.1rem; font-weight: 600; padding: 14px; border-radius: 10px; background: #eee; }
+  #codice { font-family: ui-monospace, monospace; font-size: 1.3rem; letter-spacing: .05em; }
+  #registro { font-family: ui-monospace, monospace; font-size: .8rem; white-space: pre-wrap; background: #222; color: #e8e8e8; padding: 10px; border-radius: 8px; max-height: 45vh; overflow: auto; }
+</style>
+</head>
+<body>
+  <h1>Prova · derivazione lenta</h1>
+  <p class="sotto">Quanto ci mette il browser a trasformare il codice in chiave (PBKDF2, SHA-256), con tre misure: 300.000, 600.000 e 1.200.000 ripetizioni. Versione 1.</p>
+
+  <div id="stato">Premi «Avvia la prova». Durante il calcolo la pagina può sembrare ferma: è normale.</div>
+
+  <div class="riquadro">
+    <p>Codice di prova (formato candidato): <span id="codice">—</span></p>
+    <button id="avvia">Avvia la prova</button>
+    <button id="copia" class="secondario">Copia il registro</button>
+  </div>
+
+  <div class="riquadro">
+    <strong>Registro</strong>
+    <div id="registro"></div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+  var reg = document.getElementById('registro');
+  var statoEl = document.getElementById('stato');
+  var bAvvia = document.getElementById('avvia');
+  function scrivi(r) { reg.textContent += r + '\n'; reg.scrollTop = reg.scrollHeight; }
+
+  var LETTERE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  var CIFRE = '0123456789';
+  // Numero a sorte da 0 a n-1, senza sbilanciamenti.
+  function sorte(n) {
+    var lim = Math.floor(4294967296 / n) * n, b = new Uint32Array(1);
+    do { crypto.getRandomValues(b); } while (b[0] >= lim);
+    return b[0] % n;
+  }
+  function blocco(alfabeto, n) { var s = ''; for (var i = 0; i < n; i++) s += alfabeto[sorte(alfabeto.length)]; return s; }
+  // Quattro blocchi da cinque: lettere, numeri, lettere, numeri.
+  function nuovoCodice() {
+    return [blocco(LETTERE, 5), blocco(CIFRE, 5), blocco(LETTERE, 5), blocco(CIFRE, 5)].join('-');
+  }
+  function bitCodice() { return 10 * Math.log2(26) + 10 * Math.log2(10); }
+
+  function hex(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }
+
+  async function deriva(codice, sale, ripetizioni) {
+    var base = await crypto.subtle.importKey('raw', new TextEncoder().encode(codice), 'PBKDF2', false, ['deriveBits']);
+    return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: sale, iterations: ripetizioni }, base, 256);
+  }
+
+  async function misura(codice, sale, ripetizioni) {
+    var t0 = performance.now();
+    var k = await deriva(codice, sale, ripetizioni);
+    return { ms: performance.now() - t0, chiave: hex(k) };
+  }
+
+  bAvvia.addEventListener('click', async function () {
+    bAvvia.disabled = true;
+    reg.textContent = '';
+    scrivi('Browser: ' + navigator.userAgent);
+    scrivi('Processori logici: ' + (navigator.hardwareConcurrency || '?'));
+    var codice = nuovoCodice();
+    document.getElementById('codice').textContent = codice;
+    var sale = new Uint8Array(16); crypto.getRandomValues(sale);
+    scrivi('Codice: ' + codice + ' (circa ' + bitCodice().toFixed(1) + ' bit). Sale a sorte: ' + hex(sale) + '.');
+    var misure = [300000, 600000, 1200000];
+    try {
+      // Un primo calcolo piccolo, per scaldare il browser: non conta.
+      await misura(codice, sale, 1000);
+      for (var i = 0; i < misure.length; i++) {
+        var r = misure[i];
+        statoEl.textContent = 'Calcolo con ' + r.toLocaleString('it-IT') + ' ripetizioni…';
+        await new Promise(function (ok) { setTimeout(ok, 50); });
+        var a = await misura(codice, sale, r);
+        var b = await misura(codice, sale, r);
+        var uguale = a.chiave === b.chiave;
+        scrivi(r.toLocaleString('it-IT') + ' ripetizioni: ' + (a.ms / 1000).toFixed(2) + ' s e ' + (b.ms / 1000).toFixed(2) +
+          ' s; stessa chiave due volte: ' + (uguale ? 'sì' : 'NO'));
+        if (!uguale) throw new Error('la stessa derivazione ha dato due chiavi diverse');
+      }
+      // Un carattere diverso deve dare una chiave diversa.
+      var altro = (codice[0] === 'A' ? 'B' : 'A') + codice.slice(1);
+      var x = await misura(codice, sale, 600000), y = await misura(altro, sale, 600000);
+      scrivi('Controllo: un carattere cambiato dà una chiave diversa: ' + (x.chiave !== y.chiave ? 'sì' : 'NO') + '.');
+      statoEl.textContent = 'Prova finita. Premi «Copia il registro» e mandamelo.';
+    } catch (e) {
+      scrivi('ERRORE ' + e.name + ': ' + e.message);
+      statoEl.textContent = 'Errore: vedi il registro.';
+    }
+    bAvvia.disabled = false;
+  });
+
+  var bCopia = document.getElementById('copia');
+  bCopia.addEventListener('click', async function () {
+    try { await navigator.clipboard.writeText(reg.textContent); }
+    catch (e) {
+      var rr = document.createRange(); rr.selectNodeContents(reg);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(rr);
+      bCopia.textContent = 'Testo selezionato: usa «Copia»';
+      return;
+    }
+    bCopia.textContent = 'Copiato ✓';
+    setTimeout(function () { bCopia.textContent = 'Copia il registro'; }, 2000);
+  });
+})();
+</script>
+</body>
+</html>
