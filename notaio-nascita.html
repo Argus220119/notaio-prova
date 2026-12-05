@@ -24,11 +24,13 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita, passi 1-7: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata. Versione 9.3.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata. Versione 9.4.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
   <div class="riquadro">
+    <p style="margin-top:0"><label>Etichetta per il gestore delle password (facoltativa)<br>
+      <input id="etichetta" data-testid="etichetta" type="text" maxlength="30" placeholder="per esempio Calcetto" style="font-size:1rem;padding:8px;width:100%;max-width:320px;box-sizing:border-box"></label></p>
     <button id="crea" data-testid="crea" disabled>Crea la scatola</button>
     <button id="creaPk" data-testid="crea-pk" style="display:none">Crea la passkey</button>
     <button id="provaPrf" data-testid="prova-prf" style="display:none">Conferma: cassaforte e Nascita</button>
@@ -315,7 +317,7 @@
   // ---------- Che cosa si vede ----------
   function mostraNascita(stato, ripresa) {
     var testo = (ripresa ? 'Nascita ripresa in questa sessione: ' : 'Nascita in corso: ') +
-      nomePasso(stato.passo) + '.' + (stato.nome ? ' Nome della scatola: «' + stato.nome + '».' : '');
+      nomePasso(stato.passo) + '.' + (stato.nome ? ' Nome nel gestore: «' + stato.nome + '».' : '');
     mostra(testo, 'corso');
     bCrea.disabled = true;
     // Il passo finto non salta passkey, PRF, cassaforte e Nascita: dal passo 4 al 7 si va avanti solo facendoli.
@@ -339,7 +341,7 @@
       mostra(testo, 'corso');
     }
     if (ripresa && stato.nascita) scrivi('Nascita in memoria: ' + daB64url(stato.nascita.testo).length + ' byte di testo, busta conservata.');
-    if (ripresa && stato.nome) scrivi('Nome: «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '.');
+    if (ripresa && stato.nome) scrivi('Nome nel gestore: «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '.');
     if (ripresa && stato.credenziale) scrivi('Passkey: identificativo ' + stato.credenziale + ', dominio ' + stato.dominio + '.');
     if (ripresa && stato.cassaforte) scrivi('Cassaforte in memoria (versione ' + stato.cassaforte.versione + '); chiave pubblica di cifratura ' + stato.cifraturaPubblica + '.');
     if (stato.memoria === 'a mano') scrivi('Memoria: provata a mano.');
@@ -422,21 +424,39 @@
     mostra('In memoria c\'è il segno «' + stato.segno + '»: non previsto in questa versione.', 'no');
   }
 
-  // ---------- Passo 3: la preparazione (identificativo dell'utente e nome a sorte) ----------
-  // Lista provvisoria di parole italiane: segnaposto, la lista vera si sceglie con la frase segreta (passo 10).
-  var PAROLE = ['casa','albero','fiume','monte','lago','mare','sole','luna','stella','nuvola','vento','pioggia','neve','fiore','foglia','ramo','radice','seme','prato','bosco','sentiero','ponte','torre','porta','finestra','scala','tetto','giardino','piazza','strada','campo','collina','valle','isola','spiaggia','onda','sasso','sabbia','conchiglia','faro','barca','vela','remo','volpe','lupo','orso','cervo','lepre','gatto','cane','cavallo','falco','aquila','gufo','passero','rondine','airone','cigno','delfino','balena','tartaruga','rana','ape','farfalla','formica','grillo','lucciola','riccio','scoiattolo','castoro','lontra','tasso','mela','pera','ciliegia','arancia','limone','fragola','mirtillo','noce','castagna','oliva','uva','pane','sale','miele','latte','burro','tazza','piatto','cesto','lampada','candela','chiave','libro','quaderno','matita','pennello','tela','violino','flauto','tamburo','chitarra','campana','orologio','bussola','mappa','lanterna','specchio','cuscino','tappeto','coperta','cappello','sciarpa','guanto','bottone','filo','ago','ruota','carro','treno','binario','vagone','bicicletta','aquilone','pallone','trottola','gomitolo','nido','tana','sorgente','cascata','ghiaccio','brina','rugiada','aurora','tramonto','cometa','pianeta','cristallo','perla','corallo','ambra','rame','ferro','argento','marmo','legno','quercia','pino','salice','betulla','abete','olmo','cedro','edera','rosa','giglio','viola','tulipano','girasole','lavanda','basilico','menta','salvia','timo'];
-
+  // ---------- Passo 3: la preparazione (identificativo dell'utente e nome nel gestore) ----------
   // Numero a sorte da 0 a n-1, senza sbilanciamenti (si scartano i valori che lo sbilancerebbero).
   function sorte(n) {
     var lim = Math.floor(4294967296 / n) * n, b = new Uint32Array(1);
     do { crypto.getRandomValues(b); } while (b[0] >= lim);
     return b[0] % n;
   }
-  function maiuscola(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
-  // Due parole tirate a sorte separatamente e un numero da 10 a 99. Il nome è pubblico e non porta alla persona.
-  function nomeASorte() {
-    return maiuscola(PAROLE[sorte(PAROLE.length)]) + ' ' + maiuscola(PAROLE[sorte(PAROLE.length)]) + ' ' + (10 + sorte(90));
+  // Il nome nel gestore (candidato 5/12 notte): etichetta facoltativa, data e ora di creazione, codice breve a sorte.
+  // Non sta nella Nascita (deciso 5/12 notte): serve solo all'Utente per distinguere le scatole nel gestore.
+  // Nessuna lista di parole nello strato neutro. L'etichetta la offre lo strato neutro; la lingua la propone o la nasconde.
+  var LETTERE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  function codiceBreve() {
+    var c = '';
+    for (var i = 0; i < 3; i++) c += LETTERE.charAt(sorte(26));
+    c += '-';
+    for (var k = 0; k < 3; k++) c += String(sorte(10));
+    return c;
+  }
+  function dueCifre(n) { return (n < 10 ? '0' : '') + n; }
+  // Data e ora dall'orologio del dispositivo, in forma che si ordina da sola: 2026-12-05 14:32.
+  function dataOra(d) {
+    return d.getFullYear() + '-' + dueCifre(d.getMonth() + 1) + '-' + dueCifre(d.getDate()) + ' ' +
+      dueCifre(d.getHours()) + ':' + dueCifre(d.getMinutes());
+  }
+  // Etichetta: spazi in fondo e doppi tolti, al più 30 caratteri (il gestore può tagliare i nomi lunghi).
+  function etichettaPulita() {
+    var t = (document.getElementById('etichetta').value || '').replace(/\s+/g, ' ').trim();
+    return t.slice(0, 30);
+  }
+  function nomeNelGestore() {
+    var e = etichettaPulita();
+    return (e ? e + ' ' : '') + dataOra(new Date()) + ' ' + codiceBreve();
   }
 
   // Solo per la prova: finge un'interruzione fra il passo 2 e la preparazione.
@@ -451,11 +471,11 @@
 
   async function preparazione(stato) {
     stato.utente = b64url(casuale(16));   // per il gestore delle passkey: 16 byte a sorte, niente della persona
-    stato.nome = nomeASorte();
+    stato.nome = nomeNelGestore();
     stato.passo = 4;
     stato.aggiornato = new Date().toISOString();
     await scriviERileggi(CHIAVE, stato);
-    scrivi('Preparazione scritta e riletta: nome «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '. Ora ' + nomePasso(4) + '.');
+    scrivi('Preparazione scritta e riletta: nome nel gestore «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '. Ora ' + nomePasso(4) + '.');
     return stato;
   }
 
@@ -980,7 +1000,6 @@
     var n = {
       tipo: 'Nascita',
       regole: REGOLE,
-      nome: stato.nome,
       passkey: { tipo: 'P-256', chiave: stato.chiavePubblica, dominio: stato.dominio },
       cifratura: { tipo: 'X25519', chiave: cifraturaPubblica },
       recupero: { tipo: 'P-256', chiave: recuperoPubblica },
@@ -1042,11 +1061,11 @@
   // La Nascita deve dire proprio ciò che la scatola ha in memoria.
   function controllaContro(stato) {
     var n = JSON.parse(new TextDecoder().decode(daB64url(stato.nascita.testo)));
-    if (n.nome !== stato.nome || n.passkey.chiave !== stato.chiavePubblica || n.passkey.dominio !== stato.dominio ||
+    if (n.passkey.chiave !== stato.chiavePubblica || n.passkey.dominio !== stato.dominio ||
         n.cifratura.chiave !== stato.cifraturaPubblica || n.recupero.chiave !== stato.recuperoPubblica) {
       throw errore('NascitaDiversa', 'un campo della Nascita non corrisponde alla memoria');
     }
-    scrivi('Confronto con la memoria: nome, passkey, dominio, cifratura e recupero corrispondono.');
+    scrivi('Confronto con la memoria: passkey, dominio, cifratura e recupero corrispondono.');
   }
 
   function pesoNascita(nascita) {
