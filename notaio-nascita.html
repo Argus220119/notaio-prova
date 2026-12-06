@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica. Versione 11.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica. Versione 11.1.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -377,7 +377,9 @@
       SegretiDiversi: ['foglio-segreti-diversi', 'Le chiavi chiuse nel foglio non sono quelle della scatola. Non è un errore tuo: premi «Rifai la frase» per rifare frase e foglio.'],
       QrNonTorna: ['foglio-qr-non-torna', 'Il QR appena disegnato non si rilegge uguale: il foglio non è affidabile. Non è un errore tuo: premi «Prepara la frase» per rifare frase e foglio.'],
       LettoreAssente: ['foglio-lettore-assente', 'Il notaio non è stato caricato per intero (manca il programma del QR). Ricarica la pagina.'],
-      AbortError: ['foglio-salva-annullato', 'Il salvataggio è stato annullato. Riprova con «Salva», oppure usa «Scarica».'],
+      // Corretto il 6/12 dopo la prova sull'OPPO: l'app di destinazione può rispondere «annullato» anche se ha salvato
+      // (Download scelto, poi Documenti nella stessa schermata). La pagina non lo sa: decide la ricarica.
+      AbortError: ['foglio-salva-incerto', 'Se il foglio non si è salvato, riprova con «Salva» o usa «Scarica». Se l\'hai salvato, ricaricalo qui sotto per controllarlo.'],
       NotAllowedError: ['foglio-salva-rifiutato', 'Il browser non lascia condividere il foglio. Usa «Scarica».']
     },
     fotocamera: {
@@ -1734,8 +1736,8 @@
       scrivi('Condivisione del foglio chiusa senza errori (la pagina non sa se e dove è stato salvato: per questo si ricarica).');
     } catch (e) {
       var t = traduci('foglio', e);
-      scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
-      mostra(t.testo, 'no');
+      scrivi((e.name === 'AbortError' ? 'Condivisione chiusa con «annullato» (può essere salvato lo stesso) [' : 'ERRORE [') + t.codice + '] ' + t.tecnico);
+      mostra(t.testo, e.name === 'AbortError' ? 'corso' : 'no');
     }
   });
   document.getElementById('foglioScarica').addEventListener('click', function () {
