@@ -24,9 +24,14 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta. Versione 10.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica. Versione 11.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
+
+  <div class="riquadro" data-testid="testi">
+    <strong>Informativa e termini (testo provvisorio)</strong>
+    <p id="testiStrato" data-testid="testi-strato" style="margin-bottom:0;white-space:pre-line"></p>
+  </div>
 
   <div class="riquadro">
     <p style="margin-top:0"><label>Etichetta per il gestore delle password (facoltativa)<br>
@@ -43,10 +48,33 @@
     <button id="fraseFai" data-testid="frase-fai">Prepara la frase</button>
     <div id="fraseCodice" data-testid="frase-codice" style="display:none;font-family:ui-monospace,monospace;font-size:1.5rem;letter-spacing:.06em;margin:12px 0;padding:10px;background:#fff;border:1px solid #ccc;border-radius:8px;text-align:center"></div>
     <button id="fraseScritto" data-testid="frase-scritto" style="display:none">L'ho scritto</button>
-    <div id="fraseRiscriviBox" style="display:none">
-      <p>Riscrivi il codice da ciò che hai annotato (maiuscole o minuscole, con o senza trattini):</p>
-      <input id="fraseRiscrivi" data-testid="frase-riscrivi" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font-family:ui-monospace,monospace;font-size:1.1rem;padding:8px;width:100%;max-width:320px;box-sizing:border-box">
-      <button id="fraseControlla" data-testid="frase-controlla">Controlla</button>
+    <p class="sotto" style="margin-bottom:0">Il codice lo riscriverai una volta sola, quando controlli il foglio.</p>
+  </div>
+
+  <div id="foglio" class="riquadro" data-testid="foglio" style="display:none">
+    <strong>Il foglio della scatola</strong>
+    <p>Il foglio è la chiave di riserva della scatola: serve se un giorno perdi la passkey. È un'immagine: salvala, poi ricaricala qui sotto per controllarla.</p>
+    <div id="avvisoConservazione" data-testid="avviso-conservazione" style="background:#fff3cd;color:#6b4e00;border-radius:8px;padding:12px;margin:10px 0">
+      <b>Dove tenerlo.</b> Tienilo fuori da questo dispositivo e fuori dall'account della passkey: non solo sul telefono, e non nel cloud dello stesso account (per esempio Drive o Google Foto). Se perdi il telefono o l'account, perderesti anche il foglio. Va bene una chiavetta, il computer di casa, un altro account o la carta stampata.
+    </div>
+    <img id="foglioAnteprima" data-testid="foglio-anteprima" alt="Anteprima del foglio" style="display:none;max-width:220px;border:1px solid #ccc;border-radius:6px;margin:6px 0">
+    <div>
+      <button id="foglioSalva" data-testid="foglio-salva">Salva</button>
+      <button id="foglioScarica" class="secondario" data-testid="foglio-scarica">Scarica</button>
+    </div>
+    <div style="border-top:1px solid #ddd;margin-top:12px;padding-top:12px">
+      <strong>Controlla il foglio</strong>
+      <p id="foglioFraseBox" style="margin-bottom:4px">Riscrivi la frase segreta da ciò che hai annotato (maiuscole o minuscole, con o senza trattini):<br>
+        <input id="foglioFrase" data-testid="foglio-frase" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font-family:ui-monospace,monospace;font-size:1.1rem;padding:8px;width:100%;max-width:320px;box-sizing:border-box;margin-top:6px"></p>
+      <p style="margin-bottom:4px">Ricarica il foglio: il file appena salvato, oppure una foto o uno screenshot.</p>
+      <input id="foglioCarica" type="file" accept="image/*" data-testid="foglio-carica" style="font-size:1rem">
+      <div><button id="foglioInquadra" class="secondario" data-testid="foglio-inquadra">Inquadra il foglio con la fotocamera</button></div>
+      <div id="camBox" style="display:none;margin-top:8px">
+        <video id="camVideo" data-testid="cam-video" playsinline muted style="width:100%;max-width:420px;background:#000;border-radius:8px"></video>
+        <div><button id="camChiudi" class="secondario" data-testid="cam-chiudi">Chiudi la fotocamera</button></div>
+      </div>
+      <div><button id="foglioControlla" data-testid="foglio-controlla">Controlla</button></div>
+      <p class="sotto" style="margin:12px 0 0">Hai perso la frase o l'hai annotata male? <button id="fraseRifai" class="secondario" data-testid="frase-rifai">Rifai la frase</button> (codice nuovo e foglio nuovo: il foglio di prima andrà buttato).</p>
     </div>
   </div>
 
@@ -70,6 +98,12 @@
     <button id="riapri" class="secondario" data-testid="riapri" disabled>Cassaforte: riapri con la passkey</button>
     <p><label><input type="checkbox" id="senzaFrase" data-testid="senza-frase"> Senza frase: la lingua la rende facoltativa e l'Utente non la mette (passo 8)</label></p>
     <p><label><input type="checkbox" id="altera" data-testid="altera"> Altera un byte della Nascita (solo per «verifica di nuovo»)</label></p>
+    <p style="margin-bottom:0">Alla lettura del foglio (passo 9):</p>
+    <p style="margin:2px 0"><label><input type="checkbox" id="pfSenzaTesto" data-testid="pf-senza-testo"> fingi che i byte in chiaro manchino (come uno screenshot)</label></p>
+    <p style="margin:2px 0"><label><input type="checkbox" id="pfTestoAlterato" data-testid="pf-testo-alterato"> altera un byte dei byte in chiaro</label></p>
+    <p style="margin:2px 0"><label><input type="checkbox" id="pfQrIlleggibile" data-testid="pf-qr-illeggibile"> fingi che il QR non si legga</label></p>
+    <p style="margin:2px 0 8px"><label><input type="checkbox" id="pfQrDiverso" data-testid="pf-qr-diverso"> altera un byte del QR letto</label></p>
+    <button id="mostraFoglio" class="secondario" data-testid="mostra-foglio" disabled>Mostra il foglio</button>
     <button id="mostraNascitaBtn" class="secondario" data-testid="mostra-nascita" disabled>Mostra la Nascita</button>
     <button id="verificaNascita" class="secondario" data-testid="verifica-nascita" disabled>Nascita: verifica di nuovo</button>
     <p class="sotto">Questi pulsanti nel notaio vero non ci saranno.</p>
@@ -109,6 +143,17 @@
       <option value="frase|FraseForma">Frase: codice incompleto</option>
       <option value="frase|FraseNonApre">Frase: codice che non apre</option>
       <option value="frase|BustaDiversa">Frase: chiavi diverse dalla Nascita</option>
+      <option value="foglio|FoglioIlleggibile">Foglio che non si legge</option>
+      <option value="foglio|QrDiverso">Foglio: QR diverso dai byte in chiaro</option>
+      <option value="foglio|AltraNascita">Foglio di un'altra scatola o Nascita rifatta</option>
+      <option value="foglio|FoglioNonAttuale">Foglio di prima di «Rifai la frase»</option>
+      <option value="foglio|FraseManca">Foglio: frase non scritta</option>
+      <option value="foglio|SegretiDiversi">Foglio: segreti diversi (guasto)</option>
+      <option value="foglio|QrNonTorna">Foglio: QR disegnato che non si rilegge</option>
+      <option value="foglio|LettoreAssente">Foglio: lettore o disegnatore del QR non caricato</option>
+      <option value="fotocamera|NotAllowedError">Fotocamera: permesso negato</option>
+      <option value="fotocamera|NotFoundError">Fotocamera assente</option>
+      <option value="fotocamera|NotReadableError">Fotocamera occupata</option>
       <option value="passkey|ErroreMaiVisto">Errore mai visto</option>
     </select>
     <button id="simula" class="secondario" data-testid="simula">Simula</button>
@@ -121,6 +166,9 @@
     <div id="registro" data-testid="registro"></div>
   </div>
 
+<!-- Codice copiato (versione 11): il disegno del QR (Nayuki, MIT) e il lettore (jsQR, Apache 2.0), con le loro licenze e le modifiche segnate in testa. -->
+<script src="nayuki-qrcodegen.js" integrity="sha384-3tdbO1BLFqE11wlXCdmrVTngJ4RJYfd325Sh0PqiGKTRAiYHqBVTbmNThCrBhoxB"></script>
+<script src="jsQR.js" integrity="sha384-TAGRdweRORVqGgYxVg/ncZX64Q00C6qDCXcExK98raUMo9UUAoJ9vGyjhrbDC5kV"></script>
 <script>
 (function () {
   'use strict';
@@ -138,6 +186,21 @@
     'Foglio',
     'Fine'
   ];
+
+  // ---------- Passo 1: i testi mostrati e le loro impronte (deciso 6/12) ----------
+  // Il notaio mostra il testo e ne fa l'impronta (SHA-256) così come l'ha mostrato. Due impronte separate:
+  // strato neutro (dell'Autore) e lingua (del Programmatore). Fino alla cerniera la lingua non c'è: impronta vuota.
+  // Il testo è un segnaposto finché non arrivano informativa e termini veri (passo 14).
+  var TESTI_STRATO = 'Testo provvisorio dello strato neutro, versione segnaposto 1. Qui ci saranno l\'informativa e i termini dell\'Autore.\n' +
+    'Creando la scatola dichiari di aver ricevuto l\'informativa e accetti i termini.';
+  var TESTI_LINGUA = null;   // nessuna lingua fino alla cerniera (vedi «Rimandati»)
+  document.getElementById('testiStrato').textContent = TESTI_STRATO;
+  async function improntaTesti() {
+    return {
+      strato: b64url(await sha256(new TextEncoder().encode(TESTI_STRATO))),
+      lingua: TESTI_LINGUA === null ? '' : b64url(await sha256(new TextEncoder().encode(TESTI_LINGUA)))
+    };
+  }
 
   // ---------- Registro e stato a schermo ----------
   var reg = document.getElementById('registro');
@@ -302,6 +365,30 @@
       FraseNonApre: ['frase-non-apre', 'Questo codice non apre: controlla di averlo ricopiato giusto, carattere per carattere, e riprova.'],
       BustaDiversa: ['frase-busta-diversa', 'Le chiavi chiuse dalla frase non sono quelle della Nascita. Non è un errore tuo: premi «Prepara la frase» per rifarla.'],
       NotSupportedError: ['frase-non-supportata', 'Questo browser non sa fare il calcolo che protegge la frase. Aggiornalo, oppure usa Chrome, Edge, Safari o Firefox recenti.']
+    },
+    // Versione 11: il foglio e la sua verifica (ordine dei controlli deciso il 6/12).
+    foglio: {
+      NessunFile: ['foglio-nessun-file', 'Non hai scelto nessun file. Ricarica il foglio che hai appena salvato.'],
+      FoglioIlleggibile: ['foglio-illeggibile', 'Da questo file il foglio non si legge. Salva di nuovo il foglio con «Salva» o «Scarica» e ricarica proprio quel file; se è una foto, rifalla più vicina, dritta e con buona luce.'],
+      QrDiverso: ['foglio-qr-diverso', 'Il QR disegnato nel file non dice le stesse cose del resto del file: stampato o fotografato, questo foglio non salverebbe la scatola. Salva di nuovo il foglio e ricaricalo.'],
+      AltraNascita: ['foglio-altra-nascita', 'Questo è il foglio di un\'altra scatola, oppure di una Nascita rifatta dopo una ricarica: non serve più, puoi buttarlo. Ricarica il foglio appena salvato.'],
+      FoglioNonAttuale: ['foglio-non-attuale', 'Questo è un foglio di questa scatola, ma di prima di «Rifai la frase»: buttalo, perché con il codice vecchio aprirebbe ancora la scatola. Ricarica il foglio nuovo.'],
+      FraseManca: ['foglio-frase-manca', 'Il foglio è quello giusto. Ora riscrivi la frase segreta nel riquadro e premi «Controlla».'],
+      SegretiDiversi: ['foglio-segreti-diversi', 'Le chiavi chiuse nel foglio non sono quelle della scatola. Non è un errore tuo: premi «Rifai la frase» per rifare frase e foglio.'],
+      QrNonTorna: ['foglio-qr-non-torna', 'Il QR appena disegnato non si rilegge uguale: il foglio non è affidabile. Non è un errore tuo: premi «Prepara la frase» per rifare frase e foglio.'],
+      LettoreAssente: ['foglio-lettore-assente', 'Il notaio non è stato caricato per intero (manca il programma del QR). Ricarica la pagina.'],
+      AbortError: ['foglio-salva-annullato', 'Il salvataggio è stato annullato. Riprova con «Salva», oppure usa «Scarica».'],
+      NotAllowedError: ['foglio-salva-rifiutato', 'Il browser non lascia condividere il foglio. Usa «Scarica».']
+    },
+    fotocamera: {
+      NotAllowedError: ['fotocamera-negata', 'La fotocamera non ha il permesso. Consentila per questa pagina, oppure fotografa il foglio e caricalo come file.'],
+      NotFoundError: ['fotocamera-assente', 'Su questo dispositivo non c\'è una fotocamera. Fotografa il foglio con un altro dispositivo e caricalo come file.'],
+      OverconstrainedError: ['fotocamera-assente', 'Su questo dispositivo non c\'è una fotocamera adatta. Fotografa il foglio e caricalo come file.'],
+      NotReadableError: ['fotocamera-occupata', 'La fotocamera è occupata da un\'altra app. Chiudila e riprova, oppure fotografa il foglio e caricalo come file.'],
+      AbortError: ['fotocamera-interrotta', 'La fotocamera si è fermata. Riprova.'],
+      SecurityError: ['fotocamera-dominio', 'La pagina non è sul suo indirizzo sicuro: la fotocamera non si apre. Apri il notaio dal suo indirizzo.'],
+      TypeError: ['fotocamera-non-supportata', 'Questo browser non apre la fotocamera. Fotografa il foglio e caricalo come file.'],
+      FunzioneAssente: ['fotocamera-non-supportata', 'Questo browser non apre la fotocamera. Fotografa il foglio e caricalo come file.']
     }
   };
 
@@ -335,6 +422,7 @@
     bPrf.style.display = 'none';
     bRifai.style.display = 'none';
     fraseNascosta();
+    foglioNascosto();
     bAvanti.disabled = true;
   }
 
@@ -344,8 +432,8 @@
       nomePasso(stato.passo) + '.' + (stato.nome ? ' Nome nel gestore: «' + stato.nome + '».' : '');
     mostra(testo, 'corso');
     bCrea.disabled = true;
-    // Il passo finto non salta passkey, PRF, cassaforte e Nascita: dal passo 4 al 7 si va avanti solo facendoli.
-    bAvanti.disabled = stato.passo >= PASSI.length || (stato.passo >= 4 && stato.passo <= 8);
+    // Il passo finto non salta niente dal passo 4 in poi: passkey, PRF, cassaforte, Nascita, frase e foglio si fanno davvero.
+    bAvanti.disabled = stato.passo >= 4;
     var serve = stato.passo === 4 && !stato.credenziale;
     bPk.style.display = serve ? '' : 'none';
     bPk.disabled = !serve;
@@ -361,10 +449,12 @@
     bMostraN.disabled = !stato.nascita;
     bVerificaN.disabled = !stato.nascita;
     mostraFrase(stato);
+    mostraFoglio(stato);
     if (stato.nascita) {
       testo += ' Nascita firmata e verificata.';
       mostra(testo, 'corso');
     }
+    if (stato.passo === 10) mostra(testo + ' Foglio verificato.', 'ok');
     if (ripresa && stato.nascita) scrivi('Nascita in memoria: ' + daB64url(stato.nascita.testo).length + ' byte di testo, busta conservata.');
     if (ripresa && stato.nome) scrivi('Nome nel gestore: «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '.');
     if (ripresa && stato.credenziale) scrivi('Passkey: identificativo ' + stato.credenziale + ', dominio ' + stato.dominio + '.');
@@ -382,6 +472,7 @@
     bMostraN.disabled = true;
     bVerificaN.disabled = true;
     fraseNascosta();
+    foglioNascosto();
     bCrea.disabled = false;
     bAvanti.disabled = true;
   }
@@ -411,6 +502,17 @@
       return;
     }
     scrivi('Trovato in memoria: segno «' + stato.segno + '», ' + nomePasso(stato.passo) + '.');
+    // Versione 11: una nascita iniziata da una versione precedente non ha le impronte dei testi; non si può finire, si butta.
+    if (stato.segno === 'in nascita' && !stato.testi) {
+      scrivi('Nascita iniziata con una versione precedente del notaio (senza le impronte dei testi): non si può finire, si butta.');
+      var esitoV = await segnalaGestore(stato);
+      await svuotaMem();
+      togliSessione();
+      mostra('Trovata una nascita iniziata con una versione precedente del notaio: non vale più, la memoria è stata svuotata. Puoi ricominciare.' + avvisoTolta(stato, esitoV), 'attesa');
+      bCrea.disabled = false;
+      bAvanti.disabled = true;
+      return;
+    }
     if (stato.segno === 'in nascita') {
       if (sessioneAttuale() === stato.id) {
         scrivi('Stessa sessione: i passi fatti restano validi, si riprende da qui.');
@@ -592,9 +694,10 @@
       }
       scrivi('Riferimento alla cartella scritto e riletto.');
       var adesso = new Date().toISOString();
-      var stato = { segno: 'in nascita', id: nuovoId(), passo: 3, memoria: 'cartella', cartella: cartella.name, inizio: adesso, aggiornato: adesso };
+      var stato = { segno: 'in nascita', id: nuovoId(), passo: 3, memoria: 'cartella', cartella: cartella.name, testi: await improntaTesti(), inizio: adesso, aggiornato: adesso };
       await scriviERileggi(CHIAVE, stato);
       segnaSessione(stato.id);
+      scrivi('Impronte dei testi mostrati: strato neutro ' + stato.testi.strato + ', lingua ' + (stato.testi.lingua || '(nessuna)') + '.');
       scrivi('Scritto e riletto: segno «in nascita», passo 2 fatto, ora ' + nomePasso(3) + '.');
       if (fermatiPrima(stato)) return;
       stato = await preparazione(stato);
@@ -665,9 +768,10 @@
     // Prova riuscita: solo ora si scrive nella memoria del browser.
     try {
       var adesso = new Date().toISOString();
-      var stato = { segno: 'in nascita', id: nuovoId(), passo: 3, memoria: 'a mano', inizio: adesso, aggiornato: adesso };
+      var stato = { segno: 'in nascita', id: nuovoId(), passo: 3, memoria: 'a mano', testi: await improntaTesti(), inizio: adesso, aggiornato: adesso };
       await scriviERileggi(CHIAVE, stato);
       segnaSessione(stato.id);
+      scrivi('Impronte dei testi mostrati: strato neutro ' + stato.testi.strato + ', lingua ' + (stato.testi.lingua || '(nessuna)') + '.');
       var nome = am.nome;
       chiudiAMano();
       scrivi('Scritto e riletto: segno «in nascita», passo 2 fatto a mano, ora ' + nomePasso(3) + '.');
@@ -996,8 +1100,18 @@
     if (cifraturaLavoro) cifraturaLavoro.fill(0);
     cifraturaLavoro = null;
     if (typeof dimenticaFrase === 'function') dimenticaFrase();
+    if (typeof dimenticaFoglio === 'function') dimenticaFoglio();
   }
-  var REGOLE = 'segnaposto-0';   // versione delle regole: segnaposto
+  // Versione della Nascita: dice i tipi delle chiavi (passkey e recupero P-256, cifratura X25519), fissati dal pavimento.
+  var NASCITA_VERSIONE = 1;
+  // L'intestazione fissa della forma lunga (SPKI) di una chiave pubblica P-256: 26 byte, sempre uguali.
+  var SPKI_P256 = new Uint8Array([0x30,0x59,0x30,0x13,0x06,0x07,0x2a,0x86,0x48,0xce,0x3d,0x02,0x01,0x06,0x08,0x2a,0x86,0x48,0xce,0x3d,0x03,0x01,0x07,0x03,0x42,0x00]);
+  // Forma lunga del browser (91 byte) -> forma minima (65 byte), controllando l'intestazione.
+  function chiaveMinima(spkiB64) {
+    var s = daB64url(spkiB64);
+    if (s.length !== 91 || !uguali(s.slice(0, 26), SPKI_P256) || s[26] !== 0x04) throw errore('NascitaDiversa', 'la chiave della passkey non è nella forma P-256 attesa');
+    return b64url(s.slice(26));
+  }
 
   function concatena(a, b) {
     var c = new Uint8Array(a.length + b.length);
@@ -1031,16 +1145,18 @@
   }
 
   // La Nascita in JSON, con i campi decisi, in un ordine fisso solo per leggibilità.
-  // I byte si scrivono una volta e poi si conservano così come sono (candidato 2/12): nessuno li ricompone.
+  // I byte si scrivono una volta e poi si conservano così come sono (deciso 5/12): nessuno li ricompone.
+  // Forma leggibile senza sprechi (deciso 6/12): nomi interi, chiavi nella forma minima, niente campi «tipo»
+  // (li dice la versione), impronte dei testi mostrati al posto delle frasi su informativa e termini.
   async function componiNascita(stato, cifraturaPubblica, recuperoPubblica) {
+    if (!stato.testi) throw errore('NascitaDiversa', 'mancano le impronte dei testi');
     var n = {
       tipo: 'Nascita',
-      regole: REGOLE,
-      passkey: { tipo: 'P-256', chiave: stato.chiavePubblica, dominio: stato.dominio },
-      cifratura: { tipo: 'X25519', chiave: cifraturaPubblica },
-      recupero: { tipo: 'P-256', chiave: recuperoPubblica },
-      informativa: 'ho ricevuto l\'informativa versione ' + REGOLE,
-      termini: 'accetto i termini versione ' + REGOLE
+      versione: NASCITA_VERSIONE,
+      passkey: { chiave: chiaveMinima(stato.chiavePubblica), dominio: stato.dominio },
+      cifratura: cifraturaPubblica,
+      recupero: recuperoPubblica,
+      testi: { strato: stato.testi.strato, lingua: stato.testi.lingua }
     };
     var byte = new TextEncoder().encode(JSON.stringify(n));
     return { byte: byte, impronta: await sha256(byte) };
@@ -1070,7 +1186,7 @@
     var n;
     try { n = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(testo)); }
     catch (x) { throw errore('FirmaNonTorna', 'il testo non si legge: ' + x.name); }
-    if (!n || n.tipo !== 'Nascita' || !n.passkey || n.passkey.tipo !== 'P-256') throw errore('FirmaNonTorna', 'non è una Nascita di forma nota');
+    if (!n || n.tipo !== 'Nascita' || n.versione !== NASCITA_VERSIONE || !n.passkey || typeof n.passkey.chiave !== 'string') throw errore('FirmaNonTorna', 'non è una Nascita di forma nota');
     var cd = daB64url(nascita.clientData), ad = daB64url(nascita.authData);
     var c = JSON.parse(new TextDecoder().decode(cd));
     // 1. Il browser ha firmato una richiesta normale alla passkey.
@@ -1085,7 +1201,8 @@
     if ((ad[32] & 0x01) === 0 || (ad[32] & 0x04) === 0) throw errore('FirmaNonTorna', 'mancano presenza o verifica dell\'Utente');
     // 5. La firma, con la chiave pubblica della passkey scritta nella Nascita stessa.
     var pub;
-    try { pub = await crypto.subtle.importKey('spki', daB64url(n.passkey.chiave), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); }
+    // Forma minima (65 byte): il notaio rimette l'intestazione fissa e la consegna al browser.
+    try { pub = await crypto.subtle.importKey('spki', concatena(SPKI_P256, daB64url(n.passkey.chiave)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); }
     catch (x) { throw errore('FirmaNonTorna', 'chiave della passkey illeggibile: ' + x.name); }
     var firmato = concatena(ad, await sha256(cd));
     var ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, derAGrezza(daB64url(nascita.firma)), firmato);
@@ -1097,11 +1214,12 @@
   // La Nascita deve dire proprio ciò che la scatola ha in memoria.
   function controllaContro(stato) {
     var n = JSON.parse(new TextDecoder().decode(daB64url(stato.nascita.testo)));
-    if (n.passkey.chiave !== stato.chiavePubblica || n.passkey.dominio !== stato.dominio ||
-        n.cifratura.chiave !== stato.cifraturaPubblica || n.recupero.chiave !== stato.recuperoPubblica) {
+    if (n.passkey.chiave !== chiaveMinima(stato.chiavePubblica) || n.passkey.dominio !== stato.dominio ||
+        n.cifratura !== stato.cifraturaPubblica || n.recupero !== stato.recuperoPubblica ||
+        !n.testi || n.testi.strato !== stato.testi.strato || n.testi.lingua !== stato.testi.lingua) {
       throw errore('NascitaDiversa', 'un campo della Nascita non corrisponde alla memoria');
     }
-    scrivi('Confronto con la memoria: passkey, dominio, cifratura e recupero corrispondono.');
+    scrivi('Confronto con la memoria: passkey, dominio, cifratura, recupero e impronte dei testi corrispondono.');
   }
 
   function pesoNascita(nascita) {
@@ -1112,9 +1230,10 @@
 
   // Dopo una ricarica la parte privata di recupero non c'è più: la Nascita vecchia si butta (candidato 2/12).
   async function nascitaSenzaRecupero(stato) {
-    if (!stato.nascita || (recuperoLavoro && cifraturaLavoro)) return stato;
+    // Dal passo 10 il foglio è verificato e i segreti sono già stati dimenticati apposta: niente da rifare.
+    if (!stato.nascita || stato.passo >= 10 || (recuperoLavoro && cifraturaLavoro)) return stato;
     dimenticaLavoro();
-    scrivi('La parte privata della chiave di recupero non c\'è più (pagina ricaricata): la Nascita vecchia, e la frase se c\'era, si buttano e si rifanno con un tocco. Passkey, PRF e cassaforte restano.');
+    scrivi('La parte privata della chiave di recupero non c\'è più (pagina ricaricata): la Nascita vecchia, e la frase e il foglio se c\'erano, si buttano e si rifanno con un tocco. Passkey, PRF e cassaforte restano. Un foglio già salvato non serve più.');
     stato.nascita = null;
     stato.recuperoPubblica = null;
     stato.frase = null;
@@ -1179,31 +1298,29 @@
     }
   });
 
-  // ---------- Passo 8: la frase segreta (versione 10) ----------
-  // Codice a sorte (candidato 5/12 notte): quattro blocchi da cinque, lettere e numeri alternati, circa 80 bit.
+  // ---------- Passo 8: la frase segreta ----------
+  // Codice a sorte (deciso 6/12): quattro blocchi da cinque, lettere e numeri alternati, circa 80 bit.
   // Derivazione lenta (decisa 5/12 notte): PBKDF2, SHA-256, 600.000 ripetizioni, sale a sorte di 16 byte, versione.
   // Busta sola (decisa 5/12): chiave di cifratura (32 byte) e parte privata di recupero (32 byte) insieme.
   // Legata alla Nascita (decisa 5/12): impronta della Nascita, versione e sale entrano come dati aggiunti.
-  // Il codice non si scrive da nessuna parte: sta solo nella memoria di lavoro finché l'Utente lo riscrive.
+  // Versione 11: la frase si riscrive una volta sola, alla verifica del foglio (deciso 6/12). Qui il codice si mostra
+  // e, con «L'ho scritto», il notaio lo dimentica. Prima di mostrarlo, il notaio controlla da sé che apra la busta.
   var FRASE_VERSIONE = 1;
   var FRASE_RIPETIZIONI = 600000;
   var FRASE_ETICHETTA = 'tessel foglio busta versione ';
   var NUMERI = '0123456789';
-  var codiceLavoro = null;   // il codice mostrato, finché l'Utente non l'ha riscritto
-  var bustaLavoro = null;    // la busta chiusa, per il foglio (versione 11): solo nella memoria di lavoro
+  var codiceLavoro = null;   // il codice mostrato, finché l'Utente non preme «L'ho scritto»
+  var bustaLavoro = null;    // la busta chiusa, per il foglio: solo nella memoria di lavoro
+  var fogliVecchi = false;   // dopo «Rifai la frase» c'è un foglio di prima da buttare
   var fraseBox = document.getElementById('frase');
   var bFraseFai = document.getElementById('fraseFai');
   var fraseCodiceEl = document.getElementById('fraseCodice');
   var bFraseScritto = document.getElementById('fraseScritto');
-  var fraseRiscriviBox = document.getElementById('fraseRiscriviBox');
-  var fraseInput = document.getElementById('fraseRiscrivi');
-  var bFraseControlla = document.getElementById('fraseControlla');
 
   function dimenticaFrase() {
     codiceLavoro = null;
     bustaLavoro = null;
     if (fraseCodiceEl) fraseCodiceEl.textContent = '';
-    if (fraseInput) fraseInput.value = '';
   }
   function fraseNascosta() {
     fraseBox.style.display = 'none';
@@ -1212,11 +1329,11 @@
     var serve = stato.passo === 8 && !!stato.nascita;
     fraseBox.style.display = serve ? '' : 'none';
     if (!serve) return;
-    bFraseFai.style.display = codiceLavoro ? 'none' : '';
+    var mostrato = !!codiceLavoro;
+    bFraseFai.style.display = mostrato ? 'none' : '';
     bFraseFai.disabled = false;
-    fraseCodiceEl.style.display = 'none';
-    bFraseScritto.style.display = 'none';
-    fraseRiscriviBox.style.display = codiceLavoro ? '' : 'none';
+    fraseCodiceEl.style.display = mostrato ? '' : 'none';
+    bFraseScritto.style.display = mostrato ? '' : 'none';
   }
 
   function codiceASorte() {
@@ -1267,7 +1384,8 @@
   }
 
   // Apre la busta come farà il foglio al recupero, e controlla che le chiavi siano quelle della Nascita.
-  async function apriBusta(stato, busta, codice) {
+  // confronta: confronta anche i due segreti con quelli della memoria di lavoro (il controllo più stretto, deciso 6/12).
+  async function apriBusta(stato, busta, codice, confronta) {
     var dentro;
     if (!busta.frase) dentro = daB64url(busta.chiaro);
     else {
@@ -1277,25 +1395,39 @@
         dentro = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: daB64url(busta.iv), additionalData: datiAggiunti(await improntaNascita(stato), busta.versione, sale) }, k, daB64url(busta.chiuso)));
       } catch (e) { throw errore('FraseNonApre', 'la busta non si apre (' + e.name + '), ' + ((performance.now() - t0) / 1000).toFixed(2) + ' s'); }
     }
+    var cif = null, rec = null;
     try {
       if (dentro.length !== 64) throw errore('BustaDiversa', 'dentro ' + dentro.length + ' byte');
+      cif = dentro.slice(0, 32); rec = dentro.slice(32, 64);
+      if (confronta) {
+        if (!recuperoLavoro || !cifraturaLavoro) throw errore('BustaDiversa', 'manca la memoria di lavoro per il confronto');
+        var jwk = await crypto.subtle.exportKey('jwk', recuperoLavoro.privata);
+        var d = daB64url(jwk.d);
+        var stessi = uguali(cif, cifraturaLavoro) && uguali(rec, d);
+        d.fill(0);
+        if (!stessi) throw errore('BustaDiversa', 'i segreti nella busta non sono quelli della memoria di lavoro');
+      }
       var n = JSON.parse(new TextDecoder().decode(daB64url(stato.nascita.testo)));
       // 1. La chiave di cifratura ridà la coppia scritta nella Nascita.
-      var coppia = await coppiaDa(dentro.slice(0, 32));
-      if (coppia.pubblica !== n.cifratura.chiave) throw errore('BustaDiversa', 'la coppia di cifratura non è quella della Nascita');
+      var coppia = await coppiaDa(cif);
+      if (coppia.pubblica !== n.cifratura) throw errore('BustaDiversa', 'la coppia di cifratura non è quella della Nascita');
       // 2. La parte privata di recupero, con la parte pubblica della Nascita, firma.
-      var pubRaw = daB64url(n.recupero.chiave);
+      var pubRaw = daB64url(n.recupero);
       var priv;
       try {
         priv = await crypto.subtle.importKey('jwk',
-          { kty: 'EC', crv: 'P-256', d: b64url(dentro.slice(32, 64)), x: b64url(pubRaw.slice(1, 33)), y: b64url(pubRaw.slice(33, 65)), ext: false },
+          { kty: 'EC', crv: 'P-256', d: b64url(rec), x: b64url(pubRaw.slice(1, 33)), y: b64url(pubRaw.slice(33, 65)), ext: false },
           { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
       } catch (e) { throw errore('BustaDiversa', 'la chiave di recupero non combacia con la Nascita (' + e.name + ')'); }
       var m = casuale(32);
       var f = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, priv, m);
       var pub = await crypto.subtle.importKey('raw', pubRaw, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
       if (!(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, f, m))) throw errore('BustaDiversa', 'la chiave di recupero non firma per la Nascita');
-    } finally { dentro.fill(0); }
+    } finally {
+      dentro.fill(0);
+      if (cif) cif.fill(0);
+      if (rec) rec.fill(0);
+    }
   }
 
   bFraseFai.addEventListener('click', async function () {
@@ -1311,77 +1443,523 @@
       if (document.getElementById('senzaFrase').checked) {
         scrivi('PROVA: senza frase. Le chiavi andranno sul foglio in chiaro (deciso 29/11, se la lingua rende la frase facoltativa).');
         var bustaC = await chiudiBusta(stato, null);
-        await apriBusta(stato, bustaC, null);
+        await apriBusta(stato, bustaC, null, true);
+        scrivi('Busta senza frase: 64 byte in chiaro, uguali alla memoria di lavoro e controllati contro la Nascita.');
         await fraseFatta(stato, bustaC);
         return;
       }
       var blocchi = codiceASorte();
       codiceLavoro = blocchi.join('');
       bustaLavoro = await chiudiBusta(stato, codiceLavoro);
-      scrivi('Busta chiusa: 64 byte dentro, ' + daB64url(bustaLavoro.chiuso).length + ' byte chiusi, sale ' + bustaLavoro.sale + ', legata all\'impronta della Nascita. Il codice non è nel registro.');
+      // Versione 11: l'Utente riscriverà il codice solo alla verifica del foglio; il notaio controlla subito che apra.
+      await apriBusta(stato, bustaLavoro, codiceLavoro, true);
+      scrivi('Busta chiusa: 64 byte dentro, ' + daB64url(bustaLavoro.chiuso).length + ' byte chiusi, sale ' + bustaLavoro.sale + ', legata all\'impronta della Nascita; riaperta dal notaio con lo stesso codice: dentro ci sono i segreti giusti. Il codice non è nel registro.');
       fraseCodiceEl.textContent = blocchi.join('-');
       fraseCodiceEl.style.display = '';
       bFraseFai.style.display = 'none';
       bFraseScritto.style.display = '';
+      bFraseScritto.disabled = false;
       mostra('Scrivi il codice e tienilo in un posto diverso dal foglio. Poi premi «L\'ho scritto».', 'corso');
     } catch (e) {
       dimenticaFrase();
       mostraFraseErrore(e);
+      fraseCodiceEl.style.display = 'none';
+      bFraseScritto.style.display = 'none';
       bFraseFai.style.display = '';
       bFraseFai.disabled = false;
     }
   });
 
-  bFraseScritto.addEventListener('click', function () {
-    fraseCodiceEl.textContent = '';
-    fraseCodiceEl.style.display = 'none';
-    bFraseScritto.style.display = 'none';
-    fraseRiscriviBox.style.display = '';
-    fraseInput.value = '';
-    fraseInput.focus();
-    scrivi('Codice tolto dallo schermo: ora l\'Utente lo riscrive da ciò che ha annotato.');
-    mostra('Riscrivi il codice da ciò che hai annotato, poi premi «Controlla».', 'corso');
-  });
-
-  bFraseControlla.addEventListener('click', async function () {
-    bFraseControlla.disabled = true;
-    var stato;
+  bFraseScritto.addEventListener('click', async function () {
+    bFraseScritto.disabled = true;
     try {
-      stato = await leggi(CHIAVE);
-      if (!stato || stato.passo !== 8 || !bustaLavoro) { scrivi('Nessuna frase da controllare.'); return; }
-      var scritto = normalizza(fraseInput.value);
-      // Il codice riscritto apre la busta da solo, come farà al recupero: non lo si confronta con quello mostrato.
-      await apriBusta(stato, bustaLavoro, scritto);
-      scrivi('Il codice riscritto apre la busta; dentro la chiave di cifratura dà la coppia della Nascita, e la chiave di recupero firma per la Nascita.');
-      await fraseFatta(stato, bustaLavoro);
+      var stato = await leggi(CHIAVE);
+      if (!stato || stato.passo !== 8 || !bustaLavoro || !codiceLavoro) { scrivi('Nessuna frase in corso.'); return; }
+      var busta = bustaLavoro;
+      codiceLavoro = null;
+      fraseCodiceEl.textContent = '';
+      fraseCodiceEl.style.display = 'none';
+      bFraseScritto.style.display = 'none';
+      scrivi('Codice tolto dallo schermo e dimenticato dal notaio: l\'Utente lo riscriverà alla verifica del foglio.');
+      await fraseFatta(stato, busta);
     } catch (e) {
+      // Il codice è già dimenticato: si rifà la frase.
+      dimenticaFrase();
       mostraFraseErrore(e);
+      mostraFrase({ passo: 8, nascita: true });
     } finally {
-      bFraseControlla.disabled = false;
+      bFraseScritto.disabled = false;
     }
   });
 
+  function ambitoDi(e) {
+    var n = e && e.name;
+    if (MESSAGGI.foglio[n]) return 'foglio';
+    if (MESSAGGI.frase[n]) return 'frase';
+    return 'memoria';
+  }
   function mostraFraseErrore(e) {
-    var t = traduci(MESSAGGI.frase[e.name] ? 'frase' : 'memoria', e);
+    var t = traduci(ambitoDi(e), e);
     scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
     mostra(t.testo, 'no');
     if (e.name === 'BustaDiversa') { dimenticaFrase(); mostraFrase({ passo: 8, nascita: true }); }
   }
 
+  // La frase è fatta: si prepara subito il foglio, poi si scrive che il passo è fatto e come
+  // (né il codice né la busta né il foglio: restano solo nella memoria di lavoro).
   async function fraseFatta(stato, busta) {
-    // Si scrive solo che il passo è fatto e come: né il codice né la busta (la busta va sul foglio, versione 11).
+    var foglio = await preparaFoglio(stato, busta);
     stato.frase = { versione: busta.versione, conFrase: !!busta.frase };
     stato.passo = 9;
     stato.aggiornato = new Date().toISOString();
-    await scriviERileggi(CHIAVE, stato);
+    try { await scriviERileggi(CHIAVE, stato); }
+    catch (e) { URL.revokeObjectURL(foglio.url); foglio.byte.fill(0); throw e; }
     bustaLavoro = busta;
     codiceLavoro = null;
-    fraseInput.value = '';
+    foglioLavoro = foglio;
     var peso = busta.frase ? (16 + 12 + daB64url(busta.chiuso).length) : 64;
-    scrivi('Frase fatta: ' + (busta.frase ? 'codice dimenticato dal notaio; ' : 'senza frase; ') + 'busta pronta per il foglio, ' + peso + ' byte' + (busta.frase ? ' (sale 16, iv 12, chiusi ' + daB64url(busta.chiuso).length + ')' : ' in chiaro') + ', solo nella memoria di lavoro. Ora ' + nomePasso(9) + ' (versione 11).');
+    scrivi('Frase fatta: ' + (busta.frase ? 'codice dimenticato dal notaio; ' : 'senza frase; ') + 'busta ' + peso + ' byte' + (busta.frase ? ' (sale 16, iv 12, chiusi ' + daB64url(busta.chiuso).length + ')' : ' in chiaro') + ', solo nella memoria di lavoro. Ora ' + nomePasso(9) + '.');
     mostraNascita(stato, false);
-    mostra('Frase fatta. Il prossimo passo, il foglio, arriva con la versione 11.', 'ok');
+    mostra('Frase fatta. Ora il foglio: leggi dove tenerlo, salvalo e ricaricalo qui sotto per controllarlo.' +
+      (fogliVecchi ? ' Il foglio di prima, se l\'avevi salvato, va buttato.' : ''), 'corso');
   }
+
+  // ---------- Passo 9: il foglio (versione 11) ----------
+  // Un QR solo, pensato prima per il file (deciso 6/12). Il foglio è un'immagine PNG (candidato 6/12): il QR disegnato
+  // con il generatore di Nayuki, e gli stessi byte anche in chiaro nello spazio di testo standard del PNG (tEXt).
+  // I byte del foglio, in binario: «TSF», versione 1; poi testo, dati del browser, timbro e firma della Nascita,
+  // ognuno con la sua lunghezza (2 byte); poi la busta: modo (1 con frase, 0 senza), versione,
+  // con frase ripetizioni (4 byte), sale (16), iv (12), chiusi (lunghezza e byte); senza frase i 64 byte in chiaro.
+  var FOGLIO_MAGIA = [0x54, 0x53, 0x46];   // «TSF»: Tessel, foglio
+  var FOGLIO_VERSIONE = 1;
+  var PNG_CHIAVE = 'Tessel';
+  var AVVISO_FOGLIO = 'Questo foglio è la chiave di riserva della scatola: serve se perdi la passkey. Tienilo fuori dal dispositivo e fuori dall\'account della passkey: non solo sul telefono, e non nel cloud dello stesso account. Se perdi il telefono o l\'account, perderesti anche il foglio.';
+  var foglioLavoro = null;   // { byte, blob, nome, url }: solo nella memoria di lavoro
+  var letturaLavoro = null;  // il foglio riletto e confrontato, in attesa della frase
+  var foglioBox = document.getElementById('foglio');
+  var anteprima = document.getElementById('foglioAnteprima');
+  var foglioFraseBox = document.getElementById('foglioFraseBox');
+  var foglioFraseEl = document.getElementById('foglioFrase');
+  var foglioIn = document.getElementById('foglioCarica');
+  var bMostraF = document.getElementById('mostraFoglio');
+
+  function dimenticaFoglio() {
+    if (foglioLavoro) { foglioLavoro.byte.fill(0); try { URL.revokeObjectURL(foglioLavoro.url); } catch (e) {} }
+    foglioLavoro = null;
+    letturaLavoro = null;
+    if (foglioFraseEl) foglioFraseEl.value = '';
+    if (anteprima) { anteprima.removeAttribute('src'); anteprima.style.display = 'none'; }
+    if (typeof fermaFotocamera === 'function') fermaFotocamera();
+  }
+  function foglioNascosto() {
+    foglioBox.style.display = 'none';
+    if (typeof fermaFotocamera === 'function') fermaFotocamera();
+  }
+  function mostraFoglio(stato) {
+    var serve = stato.passo === 9 && !!foglioLavoro;
+    foglioBox.style.display = serve ? '' : 'none';
+    bMostraF.disabled = !foglioLavoro;
+    if (!serve) { fermaFotocamera(); return; }
+    foglioFraseBox.style.display = (stato.frase && stato.frase.conFrase) ? '' : 'none';
+    anteprima.src = foglioLavoro.url;
+    anteprima.style.display = '';
+  }
+
+  function scriviFoglio(nascita, busta) {
+    var parti = [new Uint8Array(FOGLIO_MAGIA.concat([FOGLIO_VERSIONE]))];
+    function campo(b) {
+      if (b.length > 65535) throw errore('FoglioIlleggibile', 'campo troppo lungo');
+      parti.push(new Uint8Array([b.length >> 8, b.length & 255]), b);
+    }
+    campo(daB64url(nascita.testo)); campo(daB64url(nascita.clientData)); campo(daB64url(nascita.authData)); campo(daB64url(nascita.firma));
+    if (busta.frase) {
+      var r = busta.ripetizioni;
+      parti.push(new Uint8Array([1, busta.versione, (r >>> 24) & 255, (r >>> 16) & 255, (r >>> 8) & 255, r & 255]));
+      parti.push(daB64url(busta.sale), daB64url(busta.iv));
+      campo(daB64url(busta.chiuso));
+    } else {
+      parti.push(new Uint8Array([0, busta.versione]), daB64url(busta.chiaro));
+    }
+    var tot = 0; parti.forEach(function (p) { tot += p.length; });
+    var out = new Uint8Array(tot), i = 0;
+    parti.forEach(function (p) { out.set(p, i); i += p.length; });
+    return out;
+  }
+
+  // Dai byte al foglio: forma stretta, ogni byte al suo posto, niente avanzi. Se la forma non torna: null.
+  function leggiFoglioByte(b) {
+    var i = 0;
+    function prendi(n) { if (i + n > b.length) throw errore('Corto', ''); var x = b.slice(i, i + n); i += n; return x; }
+    function campo() { var l = prendi(2); return prendi((l[0] << 8) | l[1]); }
+    try {
+      var m = prendi(4);
+      if (m[0] !== FOGLIO_MAGIA[0] || m[1] !== FOGLIO_MAGIA[1] || m[2] !== FOGLIO_MAGIA[2] || m[3] !== FOGLIO_VERSIONE) return null;
+      var nascita = { testo: b64url(campo()), clientData: b64url(campo()), authData: b64url(campo()), firma: b64url(campo()) };
+      var fineNascita = i;
+      var modo = prendi(1)[0], versione = prendi(1)[0], busta;
+      if (modo === 1) {
+        var r = prendi(4);
+        busta = { versione: versione, frase: true, ripetizioni: ((r[0] << 24) >>> 0) + (r[1] << 16) + (r[2] << 8) + r[3],
+                  sale: b64url(prendi(16)), iv: b64url(prendi(12)), chiuso: b64url(campo()) };
+      } else if (modo === 0) {
+        busta = { versione: versione, frase: false, chiaro: b64url(prendi(64)) };
+      } else return null;
+      if (i !== b.length) return null;
+      return { nascita: nascita, busta: busta, fineNascita: fineNascita };
+    } catch (e) { return null; }
+  }
+
+  // Il codice breve del nome nel gestore (per esempio KDR-482): l'unica cosa del nome che va sul foglio.
+  function codiceDelNome(nome) {
+    var m = /([A-Z]{3}-\d{3})$/.exec(nome || '');
+    return m ? m[1] : '';
+  }
+
+  // Testo a capo dentro una larghezza; restituisce la riga sotto l'ultima scritta.
+  function testoACapo(g, testo, x, y, largo, alto) {
+    var parole = testo.split(' '), riga = '';
+    for (var i = 0; i < parole.length; i++) {
+      var prova = riga ? riga + ' ' + parole[i] : parole[i];
+      if (g.measureText(prova).width > largo && riga) { g.fillText(riga, x, y); y += alto; riga = parole[i]; }
+      else riga = prova;
+    }
+    if (riga) { g.fillText(riga, x, y); y += alto; }
+    return y;
+  }
+
+  // Il foglio come pagina A4 a 150 punti per pollice: QR grande, «si legge solo dentro la scatola»,
+  // l'avviso di conservazione, «non scrivere qui la frase segreta», il solo codice breve (candidato 6/12).
+  function disegnaFoglio(byte, codice) {
+    if (typeof qrcodegen === 'undefined') throw errore('LettoreAssente', 'il disegno del QR (nayuki-qrcodegen.js) non è caricato');
+    var qr = qrcodegen.QrCode.encodeBinary(Array.prototype.slice.call(byte), qrcodegen.QrCode.Ecc.MEDIUM);
+    var W = 1240, H = 1754, M = 90;
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#000'; g.textBaseline = 'top';
+    g.font = 'bold 46px sans-serif'; g.fillText('Foglio della scatola', M, M);
+    g.font = '32px sans-serif'; g.fillText('Passkey nel gestore delle password: … ' + codice, M, M + 66);
+    g.font = 'bold 34px sans-serif'; g.fillText('Si legge solo dentro la scatola.', M, M + 118);
+    // Il QR con il suo margine bianco di quattro puntini; puntini interi, per una stampa netta.
+    var modulo = Math.floor((W - 2 * M) / (qr.size + 8));
+    var qx = Math.floor((W - modulo * qr.size) / 2), qy = M + 180 + 4 * modulo;
+    for (var y = 0; y < qr.size; y++) for (var x = 0; x < qr.size; x++) {
+      if (qr.getModule(x, y)) g.fillRect(qx + x * modulo, qy + y * modulo, modulo, modulo);
+    }
+    var ty = qy + qr.size * modulo + 4 * modulo + 10;
+    g.font = '28px sans-serif';
+    ty = testoACapo(g, AVVISO_FOGLIO, M, ty, W - 2 * M, 38) + 18;
+    g.font = 'bold 30px sans-serif'; g.fillText('Non scrivere qui la frase segreta.', M, ty);
+    return { canvas: c, qr: qr, modulo: modulo };
+  }
+
+  // Il lettore del QR (jsQR), uguale per il file, la foto, lo screenshot e la fotocamera.
+  function leggiQrPixel(img, inversione) {
+    if (typeof jsQR === 'undefined') throw errore('LettoreAssente', 'il lettore del QR (jsQR.js) non è caricato');
+    var r = jsQR(img.data, img.width, img.height, { inversionAttempts: inversione || 'attemptBoth' });
+    return r ? new Uint8Array(r.binaryData) : null;
+  }
+
+  // ---- Lo spazio di testo standard del PNG (tEXt): gli stessi byte del QR, in base64url. ----
+  var CRC_TAB = null;
+  function crc32(b) {
+    if (!CRC_TAB) {
+      CRC_TAB = new Uint32Array(256);
+      for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); CRC_TAB[n] = c >>> 0; }
+    }
+    var x = 0xFFFFFFFF;
+    for (var i = 0; i < b.length; i++) x = CRC_TAB[(x ^ b[i]) & 255] ^ (x >>> 8);
+    return (x ^ 0xFFFFFFFF) >>> 0;
+  }
+  function u32(n) { return new Uint8Array([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]); }
+  var PNG_FIRMA = [137, 80, 78, 71, 13, 10, 26, 10];
+  function pngConTesto(png, chiave, testo) {
+    var tipoDati = concatena(new TextEncoder().encode('tEXt'), concatena(new TextEncoder().encode(chiave), concatena(new Uint8Array([0]), new TextEncoder().encode(testo))));
+    var pezzo = concatena(concatena(u32(tipoDati.length - 4), tipoDati), u32(crc32(tipoDati)));
+    var fine = png.length - 12;   // l'ultimo pezzo è sempre IEND, 12 byte
+    if (new TextDecoder().decode(png.slice(fine + 4, fine + 8)) !== 'IEND') throw errore('QrNonTorna', 'PNG senza IEND in fondo');
+    return concatena(concatena(png.slice(0, fine), pezzo), png.slice(fine));
+  }
+  // Restituisce il testo con la chiave «Tessel», oppure null se il file non è un PNG o non lo porta.
+  function testoDaPng(b) {
+    for (var s = 0; s < 8; s++) if (b[s] !== PNG_FIRMA[s]) return null;
+    var i = 8;
+    while (i + 12 <= b.length) {
+      var l = ((b[i] << 24) >>> 0) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
+      var tipo = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+      if (i + 12 + l > b.length) return null;
+      if (tipo === 'tEXt') {
+        var dati = b.slice(i + 8, i + 8 + l), z = dati.indexOf(0);
+        if (z > 0 && new TextDecoder().decode(dati.slice(0, z)) === PNG_CHIAVE) return new TextDecoder('latin1').decode(dati.slice(z + 1));
+      }
+      if (tipo === 'IEND') return null;
+      i += 12 + l;
+    }
+    return null;
+  }
+
+  function aBlob(canvas) {
+    return new Promise(function (ok, ko) {
+      canvas.toBlob(function (b) { if (b) ok(b); else ko(errore('QrNonTorna', 'il browser non ha prodotto l\'immagine')); }, 'image/png');
+    });
+  }
+
+  var LIVELLI = ['basso', 'medio', 'quartile', 'alto'];
+  async function preparaFoglio(stato, busta) {
+    var t0 = performance.now();
+    var byte = scriviFoglio(stato.nascita, busta);
+    var cod = codiceDelNome(stato.nome);
+    var d = disegnaFoglio(byte, cod);
+    // Controllo del notaio: il QR appena disegnato si rilegge uguale, con lo stesso lettore della verifica.
+    var g = d.canvas.getContext('2d');
+    var letto = leggiQrPixel(g.getImageData(0, 0, d.canvas.width, d.canvas.height), 'dontInvert');
+    if (!letto || !uguali(letto, byte)) throw errore('QrNonTorna', 'il QR disegnato non si rilegge uguale');
+    var png = new Uint8Array(await (await aBlob(d.canvas)).arrayBuffer());
+    var blob = new Blob([pngConTesto(png, PNG_CHIAVE, b64url(byte))], { type: 'image/png' });
+    var f = leggiFoglioByte(byte);
+    scrivi('Foglio preparato: ' + byte.length + ' byte (Nascita ' + (f.fineNascita - 4) + ', busta ' + (byte.length - f.fineNascita) + ', intestazione 4); ' +
+      'QR versione ' + d.qr.version + ', ' + d.qr.size + ' puntini per lato, correzione ' + LIVELLI[d.qr.errorCorrectionLevel.ordinal] + ', ' + d.modulo + ' pixel a puntino; ' +
+      'immagine ' + d.canvas.width + '×' + d.canvas.height + ', ' + blob.size + ' byte con i byte anche in chiaro; il QR disegnato si rilegge uguale. ' +
+      ((performance.now() - t0) / 1000).toFixed(2) + ' s.');
+    return { byte: byte, blob: blob, nome: 'Tessel-foglio-' + (cod || 'scatola') + '.png', url: URL.createObjectURL(blob) };
+  }
+
+  // ---- Salvare il foglio: come la prova a mano, «Salva» (condivisione con il solo file) o «Scarica». ----
+  document.getElementById('foglioSalva').addEventListener('click', async function () {
+    if (!foglioLavoro) return;
+    try {
+      var file = new File([foglioLavoro.blob], foglioLavoro.nome, { type: 'image/png' });
+      if (!navigator.share || (navigator.canShare && !navigator.canShare({ files: [file] }))) throw errore('NotAllowedError', 'la condivisione dei file non c\'è');
+      await navigator.share({ files: [file] });
+      scrivi('Condivisione del foglio chiusa senza errori (la pagina non sa se e dove è stato salvato: per questo si ricarica).');
+    } catch (e) {
+      var t = traduci('foglio', e);
+      scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
+      mostra(t.testo, 'no');
+    }
+  });
+  document.getElementById('foglioScarica').addEventListener('click', function () {
+    if (!foglioLavoro) return;
+    var a = document.createElement('a');
+    a.href = foglioLavoro.url; a.download = foglioLavoro.nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    scrivi('Scaricamento del foglio «' + foglioLavoro.nome + '» avviato (la pagina non sa se e dove è stato salvato: per questo si ricarica).');
+  });
+
+  // ---- La verifica: si verifica sempre il foglio riletto, mai la copia in memoria (deciso 6/12). ----
+  // L'ordine dei controlli (deciso 6/12): 1. lettura; 1bis. il QR del file dice le stesse cose dei byte in chiaro;
+  // 2. il foglio intero confrontato con quello consegnato; 3. la frase apre la busta; 4. i segreti sono quelli giusti.
+  function provaSpunta(id) { return document.getElementById(id).checked; }
+
+  async function rileggiFoglio(letto, fonte) {
+    var chiaro = letto.chiaro, qr = letto.qr;
+    if (provaSpunta('pfSenzaTesto') && chiaro) { chiaro = null; scrivi('PROVA: byte in chiaro tolti.'); }
+    if (provaSpunta('pfTestoAlterato') && chiaro && chiaro.length) { chiaro = chiaro.slice(); chiaro[sorte(chiaro.length)] ^= 0x01; scrivi('PROVA: alterato un byte dei byte in chiaro.'); }
+    if (provaSpunta('pfQrIlleggibile') && qr) { qr = null; scrivi('PROVA: QR fatto illeggibile.'); }
+    if (provaSpunta('pfQrDiverso') && qr && qr.length) { qr = qr.slice(); qr[sorte(qr.length)] ^= 0x01; scrivi('PROVA: alterato un byte del QR letto.'); }
+    scrivi('Foglio riletto (' + fonte + '): byte in chiaro ' + (chiaro ? chiaro.length + ' byte' : 'assenti') + ', QR ' + (qr ? 'letto, ' + qr.length + ' byte' : 'non letto') + '.');
+    // 1. La lettura.
+    var byte = chiaro || qr;
+    if (!byte) throw errore('FoglioIlleggibile', 'né byte in chiaro né QR');
+    // 1bis. Il QR del file (corretto 6/12 dopo la simulazione): se ci sono i byte in chiaro, il QR deve dire le stesse cose.
+    if (chiaro && !(qr && uguali(qr, chiaro))) throw errore('QrDiverso', qr ? 'il QR dice cose diverse dai byte in chiaro' : 'byte in chiaro presenti, QR non letto');
+    var f = leggiFoglioByte(byte);
+    if (!f) throw errore('FoglioIlleggibile', 'i byte letti non sono un foglio di forma nota');
+    scrivi('Controllo 1: foglio letto' + (chiaro ? ' dai byte in chiaro, e il QR del file dice le stesse cose.' : ' dal QR (senza byte in chiaro: foto, screenshot o fotocamera).'));
+    // 2. Il foglio intero, Nascita e busta, confrontato byte per byte con quello consegnato.
+    if (!uguali(byte, foglioLavoro.byte)) {
+      var mio = leggiFoglioByte(foglioLavoro.byte);
+      if (!uguali(byte.slice(0, f.fineNascita), foglioLavoro.byte.slice(0, mio.fineNascita))) throw errore('AltraNascita', 'la Nascita del foglio non è quella di questa nascita');
+      throw errore('FoglioNonAttuale', 'stessa Nascita, busta diversa da quella consegnata');
+    }
+    scrivi('Controllo 2: è, byte per byte, il foglio consegnato (Nascita e busta).');
+    return f;
+  }
+
+  async function verificaDa(letto, fonte) {
+    var stato;
+    try {
+      stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'in nascita' || stato.passo !== 9 || !foglioLavoro || !bustaLavoro) { scrivi('Nessun foglio da controllare.'); return; }
+      letturaLavoro = null;
+      var f = await rileggiFoglio(letto, fonte);
+      letturaLavoro = f;
+      if (f.busta.frase && !foglioFraseEl.value.trim()) {
+        var t = traduci('foglio', errore('FraseManca', 'il foglio è giusto, manca la frase'));
+        scrivi('In attesa della frase [' + t.codice + '].');
+        mostra(t.testo, 'corso');
+        foglioFraseEl.focus();
+        return;
+      }
+      await chiudiVerifica(stato, f);
+    } catch (e) { mostraFoglioErrore(e); }
+  }
+
+  async function chiudiVerifica(stato, f) {
+    var codice = null;
+    if (f.busta.frase) {
+      if (!foglioFraseEl.value.trim()) throw errore('FraseManca', 'manca la frase');
+      codice = normalizza(foglioFraseEl.value);
+    }
+    // 3 e 4. La frase apre la busta; dentro, gli stessi segreti della memoria di lavoro, e le chiavi della Nascita.
+    try { await apriBusta(stato, f.busta, codice, true); }
+    catch (e) { if (e.name === 'BustaDiversa') throw errore('SegretiDiversi', e.message); throw e; }
+    scrivi('Controllo 3: ' + (codice ? 'la frase riscritta apre la busta.' : 'senza frase, la busta è in chiaro.'));
+    scrivi('Controllo 4: dentro ci sono gli stessi segreti della memoria di lavoro; la chiave di cifratura ridà la coppia della Nascita e la chiave di recupero firma per la Nascita.');
+    // Foglio verificato: i segreti si dimenticano subito, prima della scrittura nella cartella (deciso 6/12).
+    dimenticaLavoro();
+    stato.foglio = { verificato: true };
+    stato.passo = 10;
+    stato.aggiornato = new Date().toISOString();
+    await scriviERileggi(CHIAVE, stato);
+    fogliVecchi = false;
+    scrivi('Foglio verificato. Dimenticati dalla memoria di lavoro: parte privata di recupero, copia della chiave di cifratura, busta e foglio. Scritto e riletto: ora ' + nomePasso(10) + '.');
+    mostraNascita(stato, false);
+    mostra('Foglio verificato: con il foglio' + (codice ? ' e la frase' : '') + ' la scatola si salva anche se perdi la passkey. La Fine, la scrittura nella cartella, arriva con la prossima versione.', 'ok');
+  }
+
+  function mostraFoglioErrore(e) {
+    var amb = MESSAGGI.foglio[e.name] ? 'foglio' : (MESSAGGI.frase[e.name] ? 'frase' : (MESSAGGI.fotocamera[e.name] ? 'fotocamera' : 'memoria'));
+    var t = traduci(amb, e);
+    scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
+    mostra(t.testo, e.name === 'FraseManca' ? 'corso' : 'no');
+  }
+
+  // Il file: i byte in chiaro dallo spazio di testo del PNG, e il QR dall'immagine.
+  async function qrDaImmagine(file) {
+    var bmp;
+    try { bmp = await createImageBitmap(file); } catch (e) { return null; }
+    var lato = Math.max(bmp.width, bmp.height), fatti = {};
+    // Prima fino a 2400 pixel, poi la misura intera (un foglio piccolo dentro una foto grande), poi più piccola.
+    // Provato il 6/12 sul computer di Claude: con la misura intera si leggono foto sfocate o con il foglio lontano.
+    var misure = [2400, Infinity, 1600, 1000];
+    for (var i = 0; i < misure.length; i++) {
+      var s = Math.min(1, misure[i] / lato), w = Math.round(bmp.width * s), h = Math.round(bmp.height * s);
+      if (fatti[w]) continue;
+      fatti[w] = true;
+      var c = document.createElement('canvas'); c.width = w; c.height = h;
+      var g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(bmp, 0, 0, w, h);
+      var r = leggiQrPixel(g.getImageData(0, 0, w, h));
+      if (r) { scrivi('QR letto dall\'immagine (' + bmp.width + '×' + bmp.height + ', letta a ' + w + '×' + h + ').'); return r; }
+    }
+    scrivi('Nell\'immagine (' + bmp.width + '×' + bmp.height + ') il QR non si legge.');
+    return null;
+  }
+
+  foglioIn.addEventListener('change', async function () {
+    var file = foglioIn.files && foglioIn.files[0];
+    foglioIn.value = '';
+    try {
+      if (!file) throw errore('NessunFile', 'nessun file scelto');
+      scrivi('Caricato «' + file.name + '», ' + file.size + ' byte.');
+      var b = new Uint8Array(await file.arrayBuffer());
+      var testo = testoDaPng(b), chiaro = null;
+      if (testo !== null) { try { chiaro = daB64url(testo); } catch (x) { chiaro = new Uint8Array(0); } }
+      var qr = await qrDaImmagine(file);
+      await verificaDa({ chiaro: chiaro, qr: qr }, 'file');
+    } catch (e) { mostraFoglioErrore(e); }
+  });
+
+  document.getElementById('foglioControlla').addEventListener('click', async function () {
+    var stato;
+    try {
+      stato = await leggi(CHIAVE);
+      if (!stato || stato.passo !== 9 || !foglioLavoro) { scrivi('Nessun foglio da controllare.'); return; }
+      if (!letturaLavoro) throw errore('NessunFile', 'nessun foglio riletto: prima si ricarica il foglio');
+      await chiudiVerifica(stato, letturaLavoro);
+    } catch (e) { mostraFoglioErrore(e); }
+  });
+
+  // «Rifai la frase»: codice nuovo, busta nuova, foglio nuovo; mai la Nascita (deciso 6/12).
+  document.getElementById('fraseRifai').addEventListener('click', async function () {
+    try {
+      var stato = await leggi(CHIAVE);
+      if (!stato || stato.passo !== 9 || !recuperoLavoro || !cifraturaLavoro) { scrivi('Nessuna frase da rifare.'); return; }
+      dimenticaFrase();
+      dimenticaFoglio();
+      fogliVecchi = true;
+      stato.frase = null;
+      stato.passo = 8;
+      stato.aggiornato = new Date().toISOString();
+      await scriviERileggi(CHIAVE, stato);
+      scrivi('Rifai la frase: busta e foglio di prima dimenticati; la Nascita resta. Il foglio di prima, se salvato, va buttato: con il codice vecchio aprirebbe ancora la scatola.');
+      mostraNascita(stato, false);
+      mostra('Frase da rifare: premi «Prepara la frase». Il foglio di prima, se l\'avevi salvato, va buttato.', 'corso');
+    } catch (e) { problema(e, 'memoria'); }
+  });
+
+  // ---- Per ultima, la fotocamera dal vivo (deciso 6/12 notte): stesso lettore, inquadrando la carta. ----
+  var camBox = document.getElementById('camBox');
+  var camVideo = document.getElementById('camVideo');
+  var camFlusso = null, camTimer = null, camGiri = 0;
+  function fermaFotocamera() {
+    if (camTimer) { clearTimeout(camTimer); camTimer = null; }
+    if (camFlusso) { camFlusso.getTracks().forEach(function (t) { t.stop(); }); camFlusso = null; }
+    if (camVideo) camVideo.srcObject = null;
+    if (camBox) camBox.style.display = 'none';
+  }
+  var camTela = null;
+  function giroFotocamera() {
+    camTimer = null;
+    if (!camFlusso) return;
+    try {
+      var vw = camVideo.videoWidth, vh = camVideo.videoHeight;
+      if (camVideo.readyState >= 2 && vw) {
+        camGiri++;
+        var s = Math.min(1, 1920 / Math.max(vw, vh)), w = Math.round(vw * s), h = Math.round(vh * s);
+        if (!camTela) camTela = document.createElement('canvas');
+        camTela.width = w; camTela.height = h;
+        var g = camTela.getContext('2d', { willReadFrequently: true });
+        g.drawImage(camVideo, 0, 0, w, h);
+        var r = leggiQrPixel(g.getImageData(0, 0, w, h), 'dontInvert');
+        if (r) {
+          scrivi('QR letto dalla fotocamera (' + vw + '×' + vh + ') al tentativo ' + camGiri + '.');
+          fermaFotocamera();
+          verificaDa({ chiaro: null, qr: r }, 'fotocamera');
+          return;
+        }
+      }
+    } catch (e) { fermaFotocamera(); mostraFoglioErrore(e); return; }
+    camTimer = setTimeout(giroFotocamera, 150);
+  }
+  document.getElementById('foglioInquadra').addEventListener('click', async function () {
+    if (camFlusso) return;
+    try {
+      if (typeof jsQR === 'undefined') throw errore('LettoreAssente', 'il lettore del QR (jsQR.js) non è caricato');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw errore('FunzioneAssente', 'getUserMedia assente');
+      camFlusso = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      camVideo.srcObject = camFlusso;
+      camBox.style.display = '';
+      await camVideo.play();
+      camGiri = 0;
+      var imp = camFlusso.getVideoTracks()[0].getSettings ? camFlusso.getVideoTracks()[0].getSettings() : {};
+      scrivi('Fotocamera aperta: ' + (imp.width || '?') + '×' + (imp.height || '?') + (imp.facingMode ? ', ' + imp.facingMode : '') + '.');
+      mostra('Inquadra il QR del foglio: tutto dentro, dritto, vicino e con buona luce.', 'corso');
+      giroFotocamera();
+    } catch (e) {
+      fermaFotocamera();
+      var amb = MESSAGGI.fotocamera[e.name] ? 'fotocamera' : (MESSAGGI.foglio[e.name] ? 'foglio' : 'fotocamera');
+      var t = traduci(amb, e);
+      scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
+      mostra(t.testo, 'no');
+    }
+  });
+  document.getElementById('camChiudi').addEventListener('click', function () {
+    fermaFotocamera();
+    scrivi('Fotocamera chiusa dall\'Utente dopo ' + camGiri + ' tentativi.');
+    mostra('Fotocamera chiusa. Puoi ricaricare il foglio come file, o riprovare.', 'corso');
+  });
+
+  // Solo per la prova: com'è fatto il foglio (senza i segreti).
+  bMostraF.addEventListener('click', function () {
+    if (!foglioLavoro) { scrivi('Nessun foglio nella memoria di lavoro.'); return; }
+    var f = leggiFoglioByte(foglioLavoro.byte);
+    scrivi('FOGLIO: ' + foglioLavoro.byte.length + ' byte; intestazione 4, Nascita ' + (f.fineNascita - 4) + ' (testo ' + daB64url(f.nascita.testo).length +
+      ', dati del browser ' + daB64url(f.nascita.clientData).length + ', timbro ' + daB64url(f.nascita.authData).length + ', firma ' + daB64url(f.nascita.firma).length +
+      '), busta ' + (foglioLavoro.byte.length - f.fineNascita) + ' (' + (f.busta.frase ? 'con frase' : 'senza frase, segreti in chiaro') + '); file «' + foglioLavoro.nome + '», ' + foglioLavoro.blob.size + ' byte.');
+    msg.textContent = 'Il foglio è descritto nel registro qui sotto.'; msg.className = 'attesa';
+  });
 
   // ---------- Solo per la prova: vedere e riverificare la Nascita ----------
   var bMostraN = document.getElementById('mostraNascitaBtn');
