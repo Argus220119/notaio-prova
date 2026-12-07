@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica. Versione 11.2.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica. Versione 11.3.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -54,9 +54,7 @@
   <div id="foglio" class="riquadro" data-testid="foglio" style="display:none">
     <strong>Il foglio della scatola</strong>
     <p>Il foglio è la chiave di riserva della scatola: serve se un giorno perdi la passkey. È un'immagine: salvala, poi ricaricala qui sotto per controllarla.</p>
-    <div id="avvisoConservazione" data-testid="avviso-conservazione" style="background:#fff3cd;color:#6b4e00;border-radius:8px;padding:12px;margin:10px 0">
-      <b>Dove tenerlo.</b> Tienilo fuori da questo dispositivo e fuori dall'account della passkey: non solo sul telefono, e non nel cloud dello stesso account (per esempio Drive o Google Foto). Se perdi il telefono o l'account, perderesti anche il foglio. Va bene una chiavetta, il computer di casa, un altro account o la carta stampata.
-    </div>
+    <div id="avvisoConservazione" data-testid="avviso-conservazione" style="background:#fff3cd;color:#6b4e00;border-radius:8px;padding:12px;margin:10px 0"></div>
     <img id="foglioAnteprima" data-testid="foglio-anteprima" alt="Anteprima del foglio" style="display:none;max-width:220px;border:1px solid #ccc;border-radius:6px;margin:6px 0">
     <div>
       <button id="foglioSalva" data-testid="foglio-salva">Salva</button>
@@ -67,13 +65,8 @@
       <p id="foglioFraseBox" style="margin-bottom:4px">Riscrivi la frase segreta da ciò che hai annotato (maiuscole o minuscole, con o senza trattini):<br>
         <input id="foglioFrase" data-testid="foglio-frase" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font-family:ui-monospace,monospace;font-size:1.1rem;padding:8px;width:100%;max-width:320px;box-sizing:border-box;margin-top:6px">
         <button id="foglioControlla" data-testid="foglio-controlla" style="display:none">Controlla</button></p>
-      <p style="margin-bottom:4px">Ricarica il foglio: il file appena salvato, oppure una foto o uno screenshot.</p>
+      <p style="margin-bottom:4px">Ricarica il file del foglio che hai appena salvato. Una scansione della carta si può caricare, ma non è garantita.</p>
       <input id="foglioCarica" type="file" accept="image/*" data-testid="foglio-carica" style="font-size:1rem">
-      <div><button id="foglioInquadra" class="secondario" data-testid="foglio-inquadra">Inquadra il foglio con la fotocamera</button></div>
-      <div id="camBox" style="display:none;margin-top:8px">
-        <video id="camVideo" data-testid="cam-video" playsinline muted style="width:100%;max-width:420px;background:#000;border-radius:8px"></video>
-        <div><button id="camChiudi" class="secondario" data-testid="cam-chiudi">Chiudi la fotocamera</button></div>
-      </div>
       <p class="sotto" style="margin:12px 0 0">Hai perso la frase o l'hai annotata male? <button id="fraseRifai" class="secondario" data-testid="frase-rifai">Rifai la frase</button> (codice nuovo e foglio nuovo: il foglio di prima andrà buttato).</p>
     </div>
   </div>
@@ -151,9 +144,6 @@
       <option value="foglio|SegretiDiversi">Foglio: segreti diversi (guasto)</option>
       <option value="foglio|QrNonTorna">Foglio: QR disegnato che non si rilegge</option>
       <option value="foglio|LettoreAssente">Foglio: lettore o disegnatore del QR non caricato</option>
-      <option value="fotocamera|NotAllowedError">Fotocamera: permesso negato</option>
-      <option value="fotocamera|NotFoundError">Fotocamera assente</option>
-      <option value="fotocamera|NotReadableError">Fotocamera occupata</option>
       <option value="passkey|ErroreMaiVisto">Errore mai visto</option>
     </select>
     <button id="simula" class="secondario" data-testid="simula">Simula</button>
@@ -369,7 +359,7 @@
     // Versione 11: il foglio e la sua verifica (ordine dei controlli deciso il 6/12).
     foglio: {
       NessunFile: ['foglio-nessun-file', 'Non hai scelto nessun file. Ricarica il foglio che hai appena salvato.'],
-      FoglioIlleggibile: ['foglio-illeggibile', 'Da questo file il foglio non si legge. Salva di nuovo il foglio con «Salva» o «Scarica» e ricarica proprio quel file; se è una foto, rifalla più vicina, dritta e con buona luce.'],
+      FoglioIlleggibile: ['foglio-illeggibile', 'Da questo file il foglio non si legge. Salva di nuovo il foglio con «Salva» o «Scarica» e ricarica proprio quel file: è l\'unica copia che il notaio garantisce. Scansioni e foto il notaio le prova, ma non le garantisce.'],
       QrDiverso: ['foglio-qr-diverso', 'Il QR disegnato nel file non dice le stesse cose del resto del file: stampato o fotografato, questo foglio non salverebbe la scatola. Salva di nuovo il foglio e ricaricalo.'],
       AltraNascita: ['foglio-altra-nascita', 'Questo è il foglio di un\'altra scatola, oppure di una Nascita rifatta dopo una ricarica: non serve più, puoi buttarlo. Ricarica il foglio appena salvato.'],
       FoglioNonAttuale: ['foglio-non-attuale', 'Questo è un foglio di questa scatola, ma di prima di «Rifai la frase»: buttalo, perché con il codice vecchio aprirebbe ancora la scatola. Ricarica il foglio nuovo.'],
@@ -381,16 +371,6 @@
       // (Download scelto, poi Documenti nella stessa schermata). La pagina non lo sa: decide la ricarica.
       AbortError: ['foglio-salva-incerto', 'Se il foglio non si è salvato, riprova con «Salva» o usa «Scarica». Se l\'hai salvato, ricaricalo qui sotto per controllarlo.'],
       NotAllowedError: ['foglio-salva-rifiutato', 'Il browser non lascia condividere il foglio. Usa «Scarica».']
-    },
-    fotocamera: {
-      NotAllowedError: ['fotocamera-negata', 'La fotocamera non ha il permesso. Consentila per questa pagina, oppure fotografa il foglio e caricalo come file.'],
-      NotFoundError: ['fotocamera-assente', 'Su questo dispositivo non c\'è una fotocamera. Fotografa il foglio con un altro dispositivo e caricalo come file.'],
-      OverconstrainedError: ['fotocamera-assente', 'Su questo dispositivo non c\'è una fotocamera adatta. Fotografa il foglio e caricalo come file.'],
-      NotReadableError: ['fotocamera-occupata', 'La fotocamera è occupata da un\'altra app. Chiudila e riprova, oppure fotografa il foglio e caricalo come file.'],
-      AbortError: ['fotocamera-interrotta', 'La fotocamera si è fermata. Riprova.'],
-      SecurityError: ['fotocamera-dominio', 'La pagina non è sul suo indirizzo sicuro: la fotocamera non si apre. Apri il notaio dal suo indirizzo.'],
-      TypeError: ['fotocamera-non-supportata', 'Questo browser non apre la fotocamera. Fotografa il foglio e caricalo come file.'],
-      FunzioneAssente: ['fotocamera-non-supportata', 'Questo browser non apre la fotocamera. Fotografa il foglio e caricalo come file.']
     }
   };
 
@@ -1535,7 +1515,24 @@
   var FOGLIO_MAGIA = [0x54, 0x53, 0x46];   // «TSF»: Tessel, foglio
   var FOGLIO_VERSIONE = 1;
   var PNG_CHIAVE = 'Tessel';
-  var AVVISO_FOGLIO = 'Questo foglio è la chiave di riserva della scatola: serve se perdi la passkey. Tienilo fuori dal dispositivo e fuori dall\'account della passkey: non solo sul telefono, e non nel cloud dello stesso account. Se perdi il telefono o l\'account, perderesti anche il foglio.';
+  // Gli avvisi (deciso 7/12, vedi il passo 9, «La via garantita: il file»): il contenuto è del pavimento, le parole della lingua.
+  // Nessun backup centrale; la copia garantita è il file intatto; le due trappole (dispositivo e account della passkey);
+  // le app di messaggi; senza frase il foglio è la chiave vera.
+  function avvisoFoglio(conFrase) {
+    return 'Chiave di riserva della scatola: serve' + (conFrase ? ', con la frase,' : '') + ' se perdi la passkey. Non esiste un backup centrale: ' +
+      'nessuno, nemmeno l\'Autore, può ridarti l\'accesso. La copia garantita è questo file, intatto; stampato non è garantito ' +
+      '(per usarlo si scansiona e si carica come file). Tienilo fuori dal dispositivo e fuori dall\'account della passkey.' +
+      (conFrase ? '' : ' Questo foglio non ha frase: chi lo ha, apre la scatola. Tienilo solo su dispositivi tuoi.');
+  }
+  function avvisoPagina(conFrase) {
+    return '<b>Dove tenerlo.</b> Non esiste un backup centrale: se perdi la passkey, solo questo file' + (conFrase ? ' insieme alla frase' : '') +
+      ' salva la scatola, e nessuno, nemmeno l\'Autore, può ridarti l\'accesso. ' +
+      'La copia che il notaio garantisce è il file intatto: tienilo fuori da questo dispositivo e fuori dall\'account della passkey. ' +
+      'Non solo sul telefono, e non nel cloud dello stesso account (per esempio Drive o Google Foto); attento alle app di messaggi, ' +
+      'che lo salvano nel loro backup, cioè di nuovo nello stesso account (per esempio WhatsApp). Puoi stamparlo in più, ma la stampa non è garantita.' +
+      (conFrase ? ' La frase tienila in un posto diverso dal file.'
+               : ' <b>Senza frase questo file è la chiave della scatola:</b> chi lo ha, la apre. Tienilo solo su dispositivi tuoi: niente copisterie, niente invii o scansioni verso il cloud o la posta.');
+  }
   var foglioLavoro = null;   // { byte, blob, nome, url }: solo nella memoria di lavoro
   var letturaLavoro = null;  // il foglio riletto e confrontato, in attesa della frase
   var foglioBox = document.getElementById('foglio');
@@ -1557,18 +1554,18 @@
     aggiornaControlla();
     if (foglioFraseEl) foglioFraseEl.value = '';
     if (anteprima) { anteprima.removeAttribute('src'); anteprima.style.display = 'none'; }
-    if (typeof fermaFotocamera === 'function') fermaFotocamera();
   }
   function foglioNascosto() {
     foglioBox.style.display = 'none';
-    if (typeof fermaFotocamera === 'function') fermaFotocamera();
   }
   function mostraFoglio(stato) {
     var serve = stato.passo === 9 && !!foglioLavoro;
     foglioBox.style.display = serve ? '' : 'none';
     bMostraF.disabled = !foglioLavoro;
-    if (!serve) { fermaFotocamera(); return; }
-    foglioFraseBox.style.display = (stato.frase && stato.frase.conFrase) ? '' : 'none';
+    if (!serve) return;
+    var conFrase = !!(stato.frase && stato.frase.conFrase);
+    foglioFraseBox.style.display = conFrase ? '' : 'none';
+    document.getElementById('avvisoConservazione').innerHTML = avvisoPagina(conFrase);
     anteprima.src = foglioLavoro.url;
     anteprima.style.display = '';
     aggiornaControlla();
@@ -1638,7 +1635,7 @@
 
   // Il foglio come pagina A4 a 150 punti per pollice: QR grande, «si legge solo dentro la scatola»,
   // l'avviso di conservazione, «non scrivere qui la frase segreta», il solo codice breve (candidato 6/12).
-  function disegnaFoglio(byte, codice) {
+  function disegnaFoglio(byte, codice, conFrase) {
     if (typeof qrcodegen === 'undefined') throw errore('LettoreAssente', 'il disegno del QR (nayuki-qrcodegen.js) non è caricato');
     var qr = qrcodegen.QrCode.encodeBinary(Array.prototype.slice.call(byte), qrcodegen.QrCode.Ecc.MEDIUM);
     var W = 1240, H = 1754, M = 90;
@@ -1657,12 +1654,12 @@
     }
     var ty = qy + qr.size * modulo + 4 * modulo + 10;
     g.font = '28px sans-serif';
-    ty = testoACapo(g, AVVISO_FOGLIO, M, ty, W - 2 * M, 38) + 18;
-    g.font = 'bold 30px sans-serif'; g.fillText('Non scrivere qui la frase segreta.', M, ty);
+    ty = testoACapo(g, avvisoFoglio(conFrase), M, ty, W - 2 * M, 38) + 18;
+    if (conFrase) { g.font = 'bold 30px sans-serif'; g.fillText('Non scrivere qui la frase segreta.', M, ty); }
     return { canvas: c, qr: qr, modulo: modulo };
   }
 
-  // Il lettore del QR (jsQR), uguale per il file, la foto, lo screenshot e la fotocamera.
+  // Il lettore del QR (jsQR), uguale per il file, la scansione, la foto e lo screenshot.
   function leggiQrPixel(img, inversione) {
     if (typeof jsQR === 'undefined') throw errore('LettoreAssente', 'il lettore del QR (jsQR.js) non è caricato');
     var r = jsQR(img.data, img.width, img.height, { inversionAttempts: inversione || 'attemptBoth' });
@@ -1718,7 +1715,7 @@
     var t0 = performance.now();
     var byte = scriviFoglio(stato.nascita, busta);
     var cod = codiceDelNome(stato.nome);
-    var d = disegnaFoglio(byte, cod);
+    var d = disegnaFoglio(byte, cod, !!busta.frase);
     // Controllo del notaio: il QR appena disegnato si rilegge uguale, con lo stesso lettore della verifica.
     var g = d.canvas.getContext('2d');
     var letto = leggiQrPixel(g.getImageData(0, 0, d.canvas.width, d.canvas.height), 'dontInvert');
@@ -1774,7 +1771,7 @@
     if (chiaro && !(qr && uguali(qr, chiaro))) throw errore('QrDiverso', qr ? 'il QR dice cose diverse dai byte in chiaro' : 'byte in chiaro presenti, QR non letto');
     var f = leggiFoglioByte(byte);
     if (!f) throw errore('FoglioIlleggibile', 'i byte letti non sono un foglio di forma nota');
-    scrivi('Controllo 1: foglio letto' + (chiaro ? ' dai byte in chiaro, e il QR del file dice le stesse cose.' : ' dal QR (senza byte in chiaro: foto, screenshot o fotocamera).'));
+    scrivi('Controllo 1: foglio letto' + (chiaro ? ' dai byte in chiaro, e il QR del file dice le stesse cose.' : ' dal QR (senza byte in chiaro: scansione, foto o screenshot, non garantiti).'));
     // 2. Il foglio intero, Nascita e busta, confrontato byte per byte con quello consegnato.
     if (!uguali(byte, foglioLavoro.byte)) {
       var mio = leggiFoglioByte(foglioLavoro.byte);
@@ -1830,31 +1827,40 @@
   }
 
   function mostraFoglioErrore(e) {
-    var amb = MESSAGGI.foglio[e.name] ? 'foglio' : (MESSAGGI.frase[e.name] ? 'frase' : (MESSAGGI.fotocamera[e.name] ? 'fotocamera' : 'memoria'));
+    var amb = MESSAGGI.foglio[e.name] ? 'foglio' : (MESSAGGI.frase[e.name] ? 'frase' : 'memoria');
     var t = traduci(amb, e);
     scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
     mostra(t.testo, e.name === 'FraseManca' ? 'corso' : 'no');
   }
 
   // Il file: i byte in chiaro dallo spazio di testo del PNG, e il QR dall'immagine.
+  // Misure del lato lungo, dalle più piccole (veloci, e spianano la trama di schermi e stampe) alle più grandi, fino a 2400.
+  // Niente grandezza intera: su una foto di 12 milioni di pixel bloccava lo schermo dell'OPPO per più di 30 secondi (7/12).
+  // La riduzione la fa il browser con la qualità alta, che spiana davvero (una riduzione grossolana lascia la trama).
+  var MISURE_LETTURA = [1000, 800, 1300, 650, 1700, 2400];
+  function respira() { return new Promise(function (ok) { setTimeout(ok, 30); }); }
   async function qrDaImmagine(file) {
     var bmp;
     try { bmp = await createImageBitmap(file); } catch (e) { return null; }
-    var lato = Math.max(bmp.width, bmp.height), fatti = {};
-    // Prima fino a 2400 pixel, poi la misura intera (un foglio piccolo dentro una foto grande), poi più piccola.
-    // Provato il 6/12 sul computer di Claude: con la misura intera si leggono foto sfocate o con il foglio lontano.
-    var misure = [2400, Infinity, 1600, 1000];
+    var lato = Math.max(bmp.width, bmp.height), fatti = {}, t0 = performance.now(), n = 0;
+    var misure = MISURE_LETTURA.slice();
+    if (lato <= 2400) misure.splice(2, 0, lato);   // un'immagine non grande si prova anche così com'è
     for (var i = 0; i < misure.length; i++) {
       var s = Math.min(1, misure[i] / lato), w = Math.round(bmp.width * s), h = Math.round(bmp.height * s);
       if (fatti[w]) continue;
-      fatti[w] = true;
+      fatti[w] = true; n++;
+      await respira();
+      var img;
+      try { img = (s < 1) ? await createImageBitmap(file, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }) : bmp; }
+      catch (e) { img = bmp; }
       var c = document.createElement('canvas'); c.width = w; c.height = h;
       var g = c.getContext('2d', { willReadFrequently: true });
-      g.drawImage(bmp, 0, 0, w, h);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(img, 0, 0, w, h);
       var r = leggiQrPixel(g.getImageData(0, 0, w, h));
-      if (r) { scrivi('QR letto dall\'immagine (' + bmp.width + '×' + bmp.height + ', letta a ' + w + '×' + h + ').'); return r; }
+      if (r) { scrivi('QR letto dall\'immagine (' + bmp.width + '×' + bmp.height + ', letta a ' + w + '×' + h + ', tentativo ' + n + ', ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s).'); return r; }
     }
-    scrivi('Nell\'immagine (' + bmp.width + '×' + bmp.height + ') il QR non si legge.');
+    scrivi('Nell\'immagine (' + bmp.width + '×' + bmp.height + ') il QR non si legge (' + n + ' misure, ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s).');
     return null;
   }
 
@@ -1864,6 +1870,7 @@
     try {
       if (!file) throw errore('NessunFile', 'nessun file scelto');
       scrivi('Caricato «' + file.name + '», ' + file.size + ' byte.');
+      mostra('Leggo il foglio…', 'corso');
       var b = new Uint8Array(await file.arrayBuffer());
       var testo = testoDaPng(b), chiaro = null;
       if (testo !== null) { try { chiaro = daB64url(testo); } catch (x) { chiaro = new Uint8Array(0); } }
@@ -1900,69 +1907,8 @@
     } catch (e) { problema(e, 'memoria'); }
   });
 
-  // ---- Per ultima, la fotocamera dal vivo (deciso 6/12 notte): stesso lettore, inquadrando la carta. ----
-  var camBox = document.getElementById('camBox');
-  var camVideo = document.getElementById('camVideo');
-  var camFlusso = null, camTimer = null, camGiri = 0;
-  function fermaFotocamera() {
-    if (camTimer) { clearTimeout(camTimer); camTimer = null; }
-    if (camFlusso) { camFlusso.getTracks().forEach(function (t) { t.stop(); }); camFlusso = null; }
-    if (camVideo) camVideo.srcObject = null;
-    if (camBox) camBox.style.display = 'none';
-  }
-  var camTela = null;
-  function giroFotocamera() {
-    camTimer = null;
-    if (!camFlusso) return;
-    try {
-      var vw = camVideo.videoWidth, vh = camVideo.videoHeight;
-      if (camVideo.readyState >= 2 && vw) {
-        camGiri++;
-        var s = Math.min(1, 1920 / Math.max(vw, vh)), w = Math.round(vw * s), h = Math.round(vh * s);
-        if (!camTela) camTela = document.createElement('canvas');
-        camTela.width = w; camTela.height = h;
-        var g = camTela.getContext('2d', { willReadFrequently: true });
-        g.drawImage(camVideo, 0, 0, w, h);
-        var r = leggiQrPixel(g.getImageData(0, 0, w, h), 'dontInvert');
-        if (r) {
-          scrivi('QR letto dalla fotocamera (' + vw + '×' + vh + ') al tentativo ' + camGiri + '.');
-          fermaFotocamera();
-          verificaDa({ chiaro: null, qr: r }, 'fotocamera');
-          return;
-        }
-      }
-    } catch (e) { fermaFotocamera(); mostraFoglioErrore(e); return; }
-    camTimer = setTimeout(giroFotocamera, 150);
-  }
-  document.getElementById('foglioInquadra').addEventListener('click', async function () {
-    if (camFlusso) return;
-    try {
-      if (typeof jsQR === 'undefined') throw errore('LettoreAssente', 'il lettore del QR (jsQR.js) non è caricato');
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw errore('FunzioneAssente', 'getUserMedia assente');
-      camFlusso = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-      camVideo.srcObject = camFlusso;
-      camBox.style.display = '';
-      // Portata in vista subito (deciso 6/12 notte, 11.2): sull'OPPO si apriva sotto, fuori dallo schermo.
-      camBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      await camVideo.play();
-      camGiri = 0;
-      var imp = camFlusso.getVideoTracks()[0].getSettings ? camFlusso.getVideoTracks()[0].getSettings() : {};
-      scrivi('Fotocamera aperta: ' + (imp.width || '?') + '×' + (imp.height || '?') + (imp.facingMode ? ', ' + imp.facingMode : '') + '.');
-      mostra('Inquadra il QR del foglio: tutto dentro, dritto, vicino e con buona luce.', 'corso');
-      giroFotocamera();
-    } catch (e) {
-      fermaFotocamera();
-      var amb = MESSAGGI.fotocamera[e.name] ? 'fotocamera' : (MESSAGGI.foglio[e.name] ? 'foglio' : 'fotocamera');
-      var t = traduci(amb, e);
-      scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
-      mostra(t.testo, 'no');
-    }
-  });
-  document.getElementById('camChiudi').addEventListener('click', function () {
-    fermaFotocamera();
-    scrivi('Fotocamera chiusa dall\'Utente dopo ' + camGiri + ' tentativi.');
-    mostra('Fotocamera chiusa. Puoi ricaricare il foglio come file, o riprovare.', 'corso');
-  });
+  // La fotocamera dal vivo è uscita dalla nascita il 7/12 (versione 11.3): la via garantita è il file;
+  // scansioni, foto e screenshot si caricano dallo stesso pulsante e non sono garantiti.
 
   // Solo per la prova: com'è fatto il foglio (senza i segreti).
   bMostraF.addEventListener('click', function () {
