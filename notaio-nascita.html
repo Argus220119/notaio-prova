@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica. Versione 11.1.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica. Versione 11.2.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -65,7 +65,8 @@
     <div style="border-top:1px solid #ddd;margin-top:12px;padding-top:12px">
       <strong>Controlla il foglio</strong>
       <p id="foglioFraseBox" style="margin-bottom:4px">Riscrivi la frase segreta da ciò che hai annotato (maiuscole o minuscole, con o senza trattini):<br>
-        <input id="foglioFrase" data-testid="foglio-frase" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font-family:ui-monospace,monospace;font-size:1.1rem;padding:8px;width:100%;max-width:320px;box-sizing:border-box;margin-top:6px"></p>
+        <input id="foglioFrase" data-testid="foglio-frase" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font-family:ui-monospace,monospace;font-size:1.1rem;padding:8px;width:100%;max-width:320px;box-sizing:border-box;margin-top:6px">
+        <button id="foglioControlla" data-testid="foglio-controlla" style="display:none">Controlla</button></p>
       <p style="margin-bottom:4px">Ricarica il foglio: il file appena salvato, oppure una foto o uno screenshot.</p>
       <input id="foglioCarica" type="file" accept="image/*" data-testid="foglio-carica" style="font-size:1rem">
       <div><button id="foglioInquadra" class="secondario" data-testid="foglio-inquadra">Inquadra il foglio con la fotocamera</button></div>
@@ -73,7 +74,6 @@
         <video id="camVideo" data-testid="cam-video" playsinline muted style="width:100%;max-width:420px;background:#000;border-radius:8px"></video>
         <div><button id="camChiudi" class="secondario" data-testid="cam-chiudi">Chiudi la fotocamera</button></div>
       </div>
-      <div><button id="foglioControlla" data-testid="foglio-controlla">Controlla</button></div>
       <p class="sotto" style="margin:12px 0 0">Hai perso la frase o l'hai annotata male? <button id="fraseRifai" class="secondario" data-testid="frase-rifai">Rifai la frase</button> (codice nuovo e foglio nuovo: il foglio di prima andrà buttato).</p>
     </div>
   </div>
@@ -1545,10 +1545,16 @@
   var foglioIn = document.getElementById('foglioCarica');
   var bMostraF = document.getElementById('mostraFoglio');
 
+  // «Controlla» compare solo quando il foglio è già riletto e manca la frase, o va corretta (deciso 6/12 notte, versione 11.2).
+  function aggiornaControlla() {
+    var b = document.getElementById('foglioControlla');
+    if (b) b.style.display = letturaLavoro ? '' : 'none';
+  }
   function dimenticaFoglio() {
     if (foglioLavoro) { foglioLavoro.byte.fill(0); try { URL.revokeObjectURL(foglioLavoro.url); } catch (e) {} }
     foglioLavoro = null;
     letturaLavoro = null;
+    aggiornaControlla();
     if (foglioFraseEl) foglioFraseEl.value = '';
     if (anteprima) { anteprima.removeAttribute('src'); anteprima.style.display = 'none'; }
     if (typeof fermaFotocamera === 'function') fermaFotocamera();
@@ -1565,6 +1571,7 @@
     foglioFraseBox.style.display = (stato.frase && stato.frase.conFrase) ? '' : 'none';
     anteprima.src = foglioLavoro.url;
     anteprima.style.display = '';
+    aggiornaControlla();
   }
 
   function scriviFoglio(nascita, busta) {
@@ -1784,8 +1791,10 @@
       stato = await leggi(CHIAVE);
       if (!stato || stato.segno !== 'in nascita' || stato.passo !== 9 || !foglioLavoro || !bustaLavoro) { scrivi('Nessun foglio da controllare.'); return; }
       letturaLavoro = null;
+      aggiornaControlla();
       var f = await rileggiFoglio(letto, fonte);
       letturaLavoro = f;
+      aggiornaControlla();
       if (f.busta.frase && !foglioFraseEl.value.trim()) {
         var t = traduci('foglio', errore('FraseManca', 'il foglio è giusto, manca la frase'));
         scrivi('In attesa della frase [' + t.codice + '].');
@@ -1933,6 +1942,8 @@
       camFlusso = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
       camVideo.srcObject = camFlusso;
       camBox.style.display = '';
+      // Portata in vista subito (deciso 6/12 notte, 11.2): sull'OPPO si apriva sotto, fuori dallo schermo.
+      camBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
       await camVideo.play();
       camGiri = 0;
       var imp = camFlusso.getVideoTracks()[0].getSettings ? camFlusso.getVideoTracks()[0].getSettings() : {};
