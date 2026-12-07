@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica. Versione 11.3.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica. Versione 11.4.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -66,7 +66,8 @@
         <input id="foglioFrase" data-testid="foglio-frase" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" style="font-family:ui-monospace,monospace;font-size:1.1rem;padding:8px;width:100%;max-width:320px;box-sizing:border-box;margin-top:6px">
         <button id="foglioControlla" data-testid="foglio-controlla" style="display:none">Controlla</button></p>
       <p style="margin-bottom:4px">Ricarica il file del foglio che hai appena salvato. Una scansione della carta si può caricare, ma non è garantita.</p>
-      <input id="foglioCarica" type="file" accept="image/*" data-testid="foglio-carica" style="font-size:1rem">
+      <!-- Nessun «accept» (deciso 7/12, 11.4): con solo immagini Android apre Foto, senza i nomi dei file; così apre il selettore dei file. -->
+      <input id="foglioCarica" type="file" data-testid="foglio-carica" style="font-size:1rem">
       <p class="sotto" style="margin:12px 0 0">Hai perso la frase o l'hai annotata male? <button id="fraseRifai" class="secondario" data-testid="frase-rifai">Rifai la frase</button> (codice nuovo e foglio nuovo: il foglio di prima andrà buttato).</p>
     </div>
   </div>
