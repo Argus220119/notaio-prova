@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica. Versione 11.4.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine. Versione 12.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -72,6 +72,24 @@
     </div>
   </div>
 
+  <div id="fine" class="riquadro" data-testid="fine" style="display:none">
+    <strong>La Fine</strong>
+    <p id="fineTesto" data-testid="fine-testo"></p>
+    <div id="fineCartella" style="display:none">
+      <p id="fineRiga" data-testid="fine-riga">Il browser chiede di confermare l'accesso alla cartella.</p>
+      <button id="fineScrivi" data-testid="fine-scrivi">Scrivi nella cartella</button>
+      <button id="fineAltra" class="secondario" data-testid="fine-altra">Scegli un'altra cartella</button>
+    </div>
+    <div id="fineAMano" style="display:none">
+      <p><b>1.</b> Salva il file della scatola. Mettilo dove vuoi tenere la memoria della scatola.</p>
+      <button id="fineSalva" data-testid="fine-salva">Salva</button>
+      <button id="fineScarica" class="secondario" data-testid="fine-scarica">Scarica</button>
+      <p><b>2.</b> Ricarica subito lo stesso file: così il notaio sa che è stato salvato davvero.</p>
+      <input id="fineCarica" type="file" data-testid="fine-carica" style="font-size:1rem">
+    </div>
+    <div id="riepilogo" data-testid="riepilogo" style="display:none"></div>
+  </div>
+
   <div id="amano" class="riquadro" data-testid="amano" style="display:none">
     <strong>Questo browser non scrive in una cartella scelta da te</strong>
     <p>Con Chrome o Edge, su PC, Mac e Android, la memoria della scatola si salva da sola: se puoi, apri questa pagina lì.</p>
@@ -90,6 +108,7 @@
     <p><label><input type="checkbox" id="fermati" data-testid="fermati"> Fermati prima della preparazione (prova della ripresa)</label></p>
     <p><label><input type="checkbox" id="tieni" data-testid="tieni"> Tieni la nascita anche a scheda chiusa, dal passo 7 (prova della cassaforte)</label></p>
     <button id="riapri" class="secondario" data-testid="riapri" disabled>Cassaforte: riapri con la passkey</button>
+    <button id="riapriScatola" class="secondario" data-testid="riapri-scatola" disabled>Scatola nata: riapri con la passkey</button>
     <p><label><input type="checkbox" id="senzaFrase" data-testid="senza-frase"> Senza frase: la lingua la rende facoltativa e l'Utente non la mette (passo 8)</label></p>
     <p><label><input type="checkbox" id="altera" data-testid="altera"> Altera un byte della Nascita (solo per «verifica di nuovo»)</label></p>
     <p style="margin-bottom:0">Alla lettura del foglio (passo 9):</p>
@@ -97,6 +116,9 @@
     <p style="margin:2px 0"><label><input type="checkbox" id="pfTestoAlterato" data-testid="pf-testo-alterato"> altera un byte dei byte in chiaro</label></p>
     <p style="margin:2px 0"><label><input type="checkbox" id="pfQrIlleggibile" data-testid="pf-qr-illeggibile"> fingi che il QR non si legga</label></p>
     <p style="margin:2px 0 8px"><label><input type="checkbox" id="pfQrDiverso" data-testid="pf-qr-diverso"> altera un byte del QR letto</label></p>
+    <p style="margin-bottom:0">Alla Fine (passo 10):</p>
+    <p style="margin:2px 0"><label><input type="checkbox" id="pfPermesso" data-testid="pf-permesso"> fingi che il browser abbia ritirato il permesso della cartella</label></p>
+    <p style="margin:2px 0 8px"><label><input type="checkbox" id="pfScrittura" data-testid="pf-scrittura"> fingi che la scrittura nella cartella fallisca</label></p>
     <button id="mostraFoglio" class="secondario" data-testid="mostra-foglio" disabled>Mostra il foglio</button>
     <button id="mostraNascitaBtn" class="secondario" data-testid="mostra-nascita" disabled>Mostra la Nascita</button>
     <button id="verificaNascita" class="secondario" data-testid="verifica-nascita" disabled>Nascita: verifica di nuovo</button>
@@ -372,6 +394,24 @@
       // (Download scelto, poi Documenti nella stessa schermata). La pagina non lo sa: decide la ricarica.
       AbortError: ['foglio-salva-incerto', 'Se il foglio non si è salvato, riprova con «Salva» o usa «Scarica». Se l\'hai salvato, ricaricalo qui sotto per controllarlo.'],
       NotAllowedError: ['foglio-salva-rifiutato', 'Il browser non lascia condividere il foglio. Usa «Scarica».']
+    },
+    // Versione 12: la Fine, la scrittura del file della scatola.
+    fine: {
+      CartellaPersa: ['fine-cartella-persa', 'Il notaio non ritrova la cartella scelta all\'inizio. Scegline una con «Scegli un\'altra cartella»: foglio, passkey e chiavi restano valide.'],
+      NotAllowedError: ['fine-permesso-negato', 'Il browser non ha dato il permesso di scrivere nella cartella. Premi «Scrivi nella cartella» e consenti, oppure scegli un\'altra cartella.'],
+      NotFoundError: ['fine-cartella-sparita', 'La cartella scelta all\'inizio non c\'è più (spostata o cancellata). Scegline un\'altra con «Scegli un\'altra cartella».'],
+      NotReadableError: ['fine-scrittura-fallita', 'La scrittura nella cartella non è riuscita. Premi «Scrivi nella cartella» per riprovare, oppure scegli un\'altra cartella.'],
+      NoModificationAllowedError: ['fine-cartella-bloccata', 'La cartella non accetta modifiche in questo momento. Riprova, oppure scegli un\'altra cartella.'],
+      InvalidModificationError: ['fine-cartella-bloccata', 'La cartella non accetta modifiche in questo momento. Riprova, oppure scegli un\'altra cartella.'],
+      QuotaExceededError: ['fine-spazio', 'Nella cartella non c\'è spazio. Libera spazio e riprova, oppure scegli un\'altra cartella.'],
+      RiletturaDiversa: ['fine-rilettura', 'Il file scritto nella cartella si rilegge diverso: la cartella non è affidabile. Riprova, oppure scegli un\'altra cartella.'],
+      FileEsiste: ['fine-file-esiste', 'Nella cartella c\'è già un file con lo stesso nome, di un\'altra scatola: il notaio non lo sovrascrive. Scegli un\'altra cartella.'],
+      NessunFile: ['fine-nessun-file', 'Non hai scelto nessun file. Ricarica il file della scatola che hai appena salvato.'],
+      ScatolaIlleggibile: ['fine-file-illeggibile', 'Questo non è il file della scatola. Ricarica il file «Tessel-scatola-…» che hai appena salvato.'],
+      ScatolaDiversa: ['fine-file-diverso', 'Questo non è il file appena preparato: è di un\'altra scatola, di una nascita di prima, oppure è stato modificato. Ricarica il file appena salvato.'],
+      AbortError: ['fine-salva-incerto', 'Se il file non si è salvato, riprova con «Salva» o usa «Scarica». Se l\'hai salvato, ricaricalo qui sotto.'],
+      ShareNegata: ['fine-salva-rifiutato', 'Il browser non lascia condividere il file. Usa «Scarica».'],
+      ContenutoNonTorna: ['fine-contenuto', 'Il file della scatola appena preparato non si riapre uguale. Non è un errore tuo: ricarica la pagina e rifai la nascita.']
     }
   };
 
@@ -406,6 +446,7 @@
     bRifai.style.display = 'none';
     fraseNascosta();
     foglioNascosto();
+    fineNascosta();
     bAvanti.disabled = true;
   }
 
@@ -433,11 +474,12 @@
     bVerificaN.disabled = !stato.nascita;
     mostraFrase(stato);
     mostraFoglio(stato);
+    if (stato.passo !== 10) fineNascosta();
     if (stato.nascita) {
       testo += ' Nascita firmata e verificata.';
       mostra(testo, 'corso');
     }
-    if (stato.passo === 10) mostra(testo + ' Foglio verificato.', 'ok');
+    if (stato.passo === 10) mostra(testo + ' Foglio verificato; manca la scrittura della scatola.', 'corso');
     if (ripresa && stato.nascita) scrivi('Nascita in memoria: ' + daB64url(stato.nascita.testo).length + ' byte di testo, busta conservata.');
     if (ripresa && stato.nome) scrivi('Nome nel gestore: «' + stato.nome + '», identificativo dell\'utente ' + stato.utente + '.');
     if (ripresa && stato.credenziale) scrivi('Passkey: identificativo ' + stato.credenziale + ', dominio ' + stato.dominio + '.');
@@ -456,6 +498,8 @@
     bVerificaN.disabled = true;
     fraseNascosta();
     foglioNascosto();
+    fineNascosta();
+    bRiapriS.disabled = true;
     bCrea.disabled = false;
     bAvanti.disabled = true;
   }
@@ -484,9 +528,10 @@
       mostraVuoto();
       return;
     }
-    scrivi('Trovato in memoria: segno «' + stato.segno + '», ' + nomePasso(stato.passo) + '.');
+    scrivi('Trovato in memoria: segno «' + stato.segno + '»' + (stato.passo ? ', ' + nomePasso(stato.passo) : '') + '.');
+    if (stato.segno === 'nata') { mostraNata(stato); return; }
     // Versione 11: una nascita iniziata da una versione precedente non ha le impronte dei testi; non si può finire, si butta.
-    if (stato.segno === 'in nascita' && !stato.testi) {
+    if (stato.segno === 'in nascita' && (!stato.testi || (stato.passo === 10 && !stato.scatola))) {
       scrivi('Nascita iniziata con una versione precedente del notaio (senza le impronte dei testi): non si può finire, si butta.');
       var esitoV = await segnalaGestore(stato);
       await svuotaMem();
@@ -506,6 +551,8 @@
         }
         stato = await nascitaSenzaRecupero(stato);
         mostraNascita(stato, true);
+        // Ricarica durante la Fine: il file della scatola è già composto e cifrato, si riprova solo la scrittura.
+        if (stato.passo === 10 && stato.scatola) await avviaFine(stato);
       } else if (provaTieni() && stato.passo >= 7 && stato.cassaforte) {
         scrivi('PROVA: sessione chiusa, ma la nascita è tenuta per la prova della cassaforte (nel notaio vero si butterebbe).');
         segnaSessione(stato.id);
@@ -531,7 +578,6 @@
       }
       return;
     }
-    // Il segno «nata» arriverà con il passo della Fine.
     mostra('In memoria c\'è il segno «' + stato.segno + '»: non previsto in questa versione.', 'no');
   }
 
@@ -1815,20 +1861,27 @@
     catch (e) { if (e.name === 'BustaDiversa') throw errore('SegretiDiversi', e.message); throw e; }
     scrivi('Controllo 3: ' + (codice ? 'la frase riscritta apre la busta.' : 'senza frase, la busta è in chiaro.'));
     scrivi('Controllo 4: dentro ci sono gli stessi segreti della memoria di lavoro; la chiave di cifratura ridà la coppia della Nascita e la chiave di recupero firma per la Nascita.');
-    // Foglio verificato: i segreti si dimenticano subito, prima della scrittura nella cartella (deciso 6/12).
+    // Versione 12: il file della scatola si compone adesso, con la chiave di cifratura ancora nella memoria di lavoro,
+    // e si controlla che si riapra uguale; poi i segreti si dimenticano, prima della scrittura nella cartella (deciso 6/12).
+    var scatola = await componiFileScatola(stato, cifraturaLavoro);
+    var prova = await apriContenuto(leggiFileScatola(scatola), cifraturaLavoro);
+    if (JSON.stringify(prova.nascita) !== JSON.stringify(stato.nascita)) throw errore('ContenutoNonTorna', 'la Nascita riaperta dal file è diversa');
+    scrivi('File della scatola composto: ' + scatola.length + ' caratteri; in chiaro avviso, versione, passkey e cassaforte chiusa; la Nascita cifrata con la chiave della scatola, e riaperta uguale.');
     dimenticaLavoro();
     stato.foglio = { verificato: true };
+    stato.scatola = scatola;
     stato.passo = 10;
     stato.aggiornato = new Date().toISOString();
     await scriviERileggi(CHIAVE, stato);
     fogliVecchi = false;
     scrivi('Foglio verificato. Dimenticati dalla memoria di lavoro: parte privata di recupero, copia della chiave di cifratura, busta e foglio. Scritto e riletto: ora ' + nomePasso(10) + '.');
     mostraNascita(stato, false);
-    mostra('Foglio verificato: con il foglio' + (codice ? ' e la frase' : '') + ' la scatola si salva anche se perdi la passkey. La Fine, la scrittura nella cartella, arriva con la prossima versione.', 'ok');
+    mostra('Foglio verificato: con il foglio' + (codice ? ' e la frase' : '') + ' la scatola si salva anche se perdi la passkey.', 'ok');
+    await avviaFine(stato);
   }
 
   function mostraFoglioErrore(e) {
-    var amb = MESSAGGI.foglio[e.name] ? 'foglio' : (MESSAGGI.frase[e.name] ? 'frase' : 'memoria');
+    var amb = MESSAGGI.foglio[e.name] ? 'foglio' : (MESSAGGI.frase[e.name] ? 'frase' : (MESSAGGI.fine[e.name] ? 'fine' : 'memoria'));
     var t = traduci(amb, e);
     scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
     mostra(t.testo, e.name === 'FraseManca' ? 'corso' : 'no');
@@ -2017,6 +2070,308 @@
     } catch (e) { throw errore('CassaforteNonApre', 'decifratura: ' + e.name); }
   }
 
+  // ---------- Passo 10: la Fine (versione 12) ----------
+  // Il file della scatola (deciso 7/12 sera): in chiaro solo una riga di avviso, la versione, l'identificativo
+  // della passkey e la cassaforte chiusa; il resto (la Nascita, domani le voci) cifrato con una chiave ricavata
+  // dalla chiave di cifratura della scatola. Nome «Tessel-scatola-» più il codice breve, «.txt».
+  // Il file si compone alla verifica riuscita del foglio, un attimo prima che i segreti si dimentichino:
+  // dopo, la Fine scrive solo byte già cifrati e non ha bisogno di nessun segreto (deciso 6/12).
+  var FILE_AVVISO = 'File della scatola Tessel. Non modificarlo: si apre solo con il notaio. Una modifica lo rende inutilizzabile.';
+  var SCATOLA_VERSIONE = 1;
+  var ETICHETTA_SCATOLA = 'tessel scatola file versione ';
+  var fineBox = document.getElementById('fine');
+  var fineTesto = document.getElementById('fineTesto');
+  var fineCartella = document.getElementById('fineCartella');
+  var fineAMano = document.getElementById('fineAMano');
+  var fineIn = document.getElementById('fineCarica');
+  var riepilogoEl = document.getElementById('riepilogo');
+  var bRiapriS = document.getElementById('riapriScatola');
+
+  function nomeFileScatola(stato) { return 'Tessel-scatola-' + (codiceDelNome(stato.nome) || 'scatola') + '.txt'; }
+
+  async function chiaveScatola(chiaveCif, versione) {
+    var base = await crypto.subtle.importKey('raw', chiaveCif, 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode(ETICHETTA_SCATOLA + versione) },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  // Ciò che entra nel lucchetto oltre al contenuto: versione e identificativo della passkey (scritti in chiaro nel file).
+  function datiScatola(versione, credenziale) { return new TextEncoder().encode('tessel scatola versione ' + versione + ' ' + credenziale); }
+
+  async function componiFileScatola(stato, chiaveCif) {
+    var dentro = new TextEncoder().encode(JSON.stringify({ nascita: stato.nascita }));
+    var iv = casuale(12);
+    var chiuso = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: datiScatola(SCATOLA_VERSIONE, stato.credenziale) },
+      await chiaveScatola(chiaveCif, SCATOLA_VERSIONE), dentro);
+    var dati = { tessel: 'scatola', versione: SCATOLA_VERSIONE, passkey: stato.credenziale, cassaforte: stato.cassaforte,
+                 contenuto: { iv: b64url(iv), chiuso: b64url(chiuso) } };
+    return FILE_AVVISO + '\n' + JSON.stringify(dati) + '\n';
+  }
+
+  // Si legge il contenuto dei campi, non l'impaginazione: a capo e spazi non contano (deciso 7/12 sera).
+  function leggiFileScatola(testo) {
+    var d;
+    try {
+      var i = String(testo).indexOf('{');
+      if (i < 0) throw 0;
+      d = JSON.parse(String(testo).slice(i));
+    } catch (e) { throw errore('ScatolaIlleggibile', 'non è un file della scatola'); }
+    var c = d && d.cassaforte, k = d && d.contenuto;
+    if (!d || d.tessel !== 'scatola' || d.versione !== SCATOLA_VERSIONE || typeof d.passkey !== 'string' ||
+        !c || typeof c.iv !== 'string' || typeof c.chiuso !== 'string' || !k || typeof k.iv !== 'string' || typeof k.chiuso !== 'string') {
+      throw errore('ScatolaIlleggibile', 'forma non nota');
+    }
+    return { versione: d.versione, passkey: d.passkey, cassaforte: { versione: c.versione, iv: c.iv, chiuso: c.chiuso }, contenuto: { iv: k.iv, chiuso: k.chiuso } };
+  }
+  function stessaScatola(a, b) { return JSON.stringify(leggiFileScatola(a)) === JSON.stringify(leggiFileScatola(b)); }
+
+  async function apriContenuto(f, chiaveCif) {
+    try {
+      var dentro = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: daB64url(f.contenuto.iv), additionalData: datiScatola(f.versione, f.passkey) },
+        await chiaveScatola(chiaveCif, f.versione), daB64url(f.contenuto.chiuso));
+      return JSON.parse(new TextDecoder().decode(dentro));
+    } catch (e) { throw errore('ContenutoNonTorna', 'il contenuto non si apre (' + e.name + ')'); }
+  }
+
+  function fineNascosta() {
+    fineBox.style.display = 'none';
+    fineCartella.style.display = 'none';
+    fineAMano.style.display = 'none';
+    riepilogoEl.style.display = 'none';
+  }
+
+  function mostraFineErrore(e) {
+    var t = traduci(MESSAGGI.fine[e.name] ? 'fine' : 'memoria', e);
+    scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
+    mostra(t.testo, e.name === 'AbortError' ? 'corso' : 'no');
+  }
+
+  // Dopo la verifica del foglio: con la cartella si scrive subito, senza gesti (deciso 7/12 sera);
+  // dove la cartella manca, l'Utente salva e ricarica (deciso 30/11, esteso il 2/12).
+  async function avviaFine(stato) {
+    fineBox.style.display = '';
+    riepilogoEl.style.display = 'none';
+    if (stato.memoria === 'cartella') {
+      fineAMano.style.display = 'none';
+      fineTesto.textContent = 'Scrivo la scatola nella cartella «' + (stato.cartella || '') + '»…';
+      await scriviNellaCartella(stato, false);
+    } else {
+      fineCartella.style.display = 'none';
+      fineAMano.style.display = '';
+      fineIn.value = '';
+      fineTesto.textContent = 'Ultimo passo: la memoria della scatola. Qui la cartella non si apre, quindi la salvi tu.';
+      mostra('Foglio verificato. Ultimo passo: salva il file della scatola e ricaricalo.', 'corso');
+    }
+  }
+
+  // conTocco: la scrittura parte da un tocco dell'Utente, quindi si può chiedere il permesso al browser.
+  async function scriviNellaCartella(stato, conTocco) {
+    try {
+      var h = await leggi(CARTELLA);
+      if (!h) throw errore('CartellaPersa', 'nessun riferimento alla cartella in memoria');
+      var p = await h.queryPermission({ mode: 'readwrite' });
+      if (document.getElementById('pfPermesso').checked && !conTocco) { p = 'prompt'; scrivi('PROVA: permesso della cartella finto ritirato.'); }
+      if (p !== 'granted') {
+        if (!conTocco) {
+          scrivi('Permesso della cartella: ' + p + '. Serve un tocco dell\'Utente per ridarlo.');
+          fineCartella.style.display = '';
+          document.getElementById('fineRiga').style.display = '';
+          fineTesto.textContent = 'Ultimo passo: scrivere la scatola nella cartella «' + h.name + '».';
+          mostra('Il browser chiede di confermare l\'accesso alla cartella: premi «Scrivi nella cartella».', 'corso');
+          return;
+        }
+        p = await h.requestPermission({ mode: 'readwrite' });
+        scrivi('Permesso della cartella chiesto con un tocco: ' + p + '.');
+        if (p !== 'granted') throw errore('NotAllowedError', 'permesso ' + p);
+      }
+      var nome = nomeFileScatola(stato);
+      // Un file con lo stesso nome che non è questa scatola non si sovrascrive.
+      var esiste = null;
+      try { esiste = await (await (await h.getFileHandle(nome)).getFile()).text(); }
+      catch (x) { if (x.name !== 'NotFoundError') throw x; }
+      if (esiste !== null) {
+        var mia = false;
+        try { mia = stessaScatola(esiste, stato.scatola); } catch (x) {}
+        if (!mia) throw errore('FileEsiste', '«' + nome + '» esiste già e non è questa scatola');
+      }
+      var fh = await h.getFileHandle(nome, { create: true });
+      var w = await fh.createWritable();
+      await w.write(stato.scatola);
+      await w.close();
+      if (document.getElementById('pfScrittura').checked) throw errore('NotReadableError', 'finto: scrittura fallita');
+      var letto = await (await fh.getFile()).text();
+      if (letto !== stato.scatola) throw errore('RiletturaDiversa', 'il file riletto è diverso da quello scritto');
+      scrivi('File della scatola «' + nome + '» scritto nella cartella «' + h.name + '», riletto e confrontato: uguale (' + letto.length + ' caratteri).');
+      fineCartella.style.display = 'none';
+      await diventaNata(stato, { dove: 'cartella', cartella: h.name, file: nome });
+    } catch (e) {
+      // La scatola resta «in nascita»: si riprova o si sceglie un'altra cartella, senza rifare niente (deciso 30/11).
+      fineCartella.style.display = '';
+      document.getElementById('fineRiga').style.display = 'none';
+      fineTesto.textContent = 'La scatola non è ancora scritta nella cartella. Foglio, passkey e chiavi restano validi: non si rifanno.';
+      mostraFineErrore(e);
+    }
+  }
+
+  document.getElementById('fineScrivi').addEventListener('click', async function () {
+    try {
+      var stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'in nascita' || stato.passo !== 10 || !stato.scatola) { scrivi('Nessuna Fine in corso.'); return; }
+      await scriviNellaCartella(stato, true);
+    } catch (e) { mostraFineErrore(e); }
+  });
+
+  document.getElementById('fineAltra').addEventListener('click', async function () {
+    var cartella;
+    try { cartella = await window.showDirectoryPicker({ mode: 'readwrite' }); }
+    catch (e) { if (e && e.name === 'AbortError') { scrivi('Scelta della cartella annullata.'); return; } mostraFineErrore(e); return; }
+    try {
+      var stato = await leggi(CHIAVE);
+      if (!stato || stato.passo !== 10 || !stato.scatola) { scrivi('Nessuna Fine in corso.'); return; }
+      await scriviMem(CARTELLA, cartella);
+      var riletta = await leggi(CARTELLA);
+      if (!riletta || !(await riletta.isSameEntry(cartella))) throw errore('RiletturaDiversa', 'il riferimento alla cartella non si rilegge uguale');
+      stato.cartella = cartella.name;
+      stato.aggiornato = new Date().toISOString();
+      await scriviERileggi(CHIAVE, stato);
+      scrivi('Altra cartella scelta: «' + cartella.name + '»; riferimento scritto e riletto.');
+      await scriviNellaCartella(stato, true);
+    } catch (e) { mostraFineErrore(e); }
+  });
+
+  // ---- Dove la cartella manca: salva e ricarica, come al passo 2. ----
+  function fileScatola(stato) { return new File([stato.scatola], nomeFileScatola(stato), { type: 'text/plain' }); }
+  document.getElementById('fineSalva').addEventListener('click', async function () {
+    try {
+      var stato = await leggi(CHIAVE);
+      if (!stato || stato.passo !== 10 || !stato.scatola) return;
+      var file = fileScatola(stato);
+      if (!navigator.share || (navigator.canShare && !navigator.canShare({ files: [file] }))) throw errore('ShareNegata', 'la condivisione dei file non c\'è');
+      await navigator.share({ files: [file] });
+      scrivi('Condivisione del file della scatola chiusa senza errori (la pagina non sa se e dove è stato salvato: per questo si ricarica).');
+    } catch (e) {
+      if (e.name === 'NotAllowedError') e = errore('ShareNegata', e.message);
+      if (e.name === 'AbortError') scrivi('Condivisione chiusa con «annullato» (può essere salvato lo stesso).');
+      mostraFineErrore(e);
+    }
+  });
+  document.getElementById('fineScarica').addEventListener('click', async function () {
+    var stato = await leggi(CHIAVE);
+    if (!stato || stato.passo !== 10 || !stato.scatola) return;
+    var url = URL.createObjectURL(fileScatola(stato));
+    var a = document.createElement('a');
+    a.href = url; a.download = nomeFileScatola(stato);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    scrivi('Scaricamento del file della scatola «' + nomeFileScatola(stato) + '» avviato.');
+  });
+  fineIn.addEventListener('change', async function () {
+    var f = fineIn.files && fineIn.files[0];
+    fineIn.value = '';
+    try {
+      var stato = await leggi(CHIAVE);
+      if (!stato || stato.passo !== 10 || !stato.scatola) { scrivi('Nessuna Fine in corso.'); return; }
+      if (!f) throw errore('NessunFile', 'nessun file scelto');
+      scrivi('Caricato «' + f.name + '», ' + f.size + ' byte.');
+      var letto = await f.text();
+      leggiFileScatola(letto);   // ScatolaIlleggibile se non è un file della scatola
+      if (!stessaScatola(letto, stato.scatola)) throw errore('ScatolaDiversa', 'è un file della scatola, ma non questo');
+      scrivi('Confrontato: è il file della scatola appena preparato' + (letto === stato.scatola ? '.' : ' (stessi campi, impaginazione diversa).'));
+      fineAMano.style.display = 'none';
+      await diventaNata(stato, { dove: 'a mano', file: nomeFileScatola(stato) });
+    } catch (e) { mostraFineErrore(e); }
+  });
+
+  // ---- Il segno «nata» e la memoria del browser dopo (deciso 7/12 sera) ----
+  // Restano: la copia del file della scatola, il riferimento alla cartella, nome e identificativo dell'utente, il segno.
+  async function diventaNata(stato, dove) {
+    var conFrase = !!(stato.frase && stato.frase.conFrase);
+    var nata = { segno: 'nata', scatola: stato.scatola, nome: stato.nome, utente: stato.utente, memoria: stato.memoria };
+    if (stato.memoria === 'cartella') nata.cartella = dove.cartella || stato.cartella;
+    await scriviERileggi(CHIAVE, nata);
+    togliSessione();
+    scrivi('Segno «nata» scritto e riletto. Nella memoria del browser restano solo: la copia cifrata del file della scatola, ' +
+      (nata.cartella ? 'il riferimento alla cartella, ' : '') + 'nome e identificativo dell\'utente, il segno. Tolto tutto ciò che serviva solo alla nascita.');
+    mostraRiepilogo(nata, conFrase, dove);
+  }
+
+  // Il riepilogo della Fine (deciso 6/12; dal 7/12 con il «nessun backup centrale»): dove sta ogni pezzo,
+  // le trappole sempre, nessuna domanda e nessun controllo. Il contenuto è del pavimento, le parole della lingua.
+  function mostraRiepilogo(nata, conFrase, dove) {
+    var cod = codiceDelNome(nata.nome), pezzi = [];
+    pezzi.push('<b>La passkey</b>: nel gestore delle password, con il nome «' + testoSicuro(nata.nome) + '».');
+    pezzi.push('<b>Il foglio</b>: dove l\'hai salvato (il file «Tessel-foglio-' + cod + '.png»).');
+    if (conFrase) pezzi.push('<b>La frase</b>: dove l\'hai annotata, in un posto diverso dal foglio.');
+    pezzi.push(nata.memoria === 'cartella'
+      ? '<b>La memoria</b>: nella cartella «' + testoSicuro(nata.cartella) + '», file «' + dove.file + '». Da qui si aggiorna da sola.'
+      : '<b>La memoria</b>: il file «' + dove.file + '», dove l\'hai salvato.');
+    pezzi.push('<b>La scatola viva</b>: in questo browser.');
+    var h = '<p><b>La scatola è nata.</b> Dove sta ogni pezzo:</p><ul style="margin:6px 0 10px 18px;padding:0">' +
+      pezzi.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
+      '<p><b>Le trappole.</b> Se passkey, foglio e memoria stanno nello stesso dispositivo o nello stesso account (per esempio tutto sul telefono, o tutto nell\'account Google), si perdono tutti insieme.' +
+      (conFrase ? ' Foglio e frase non vanno nello stesso posto.' : ' Senza frase il foglio è la chiave: tienilo solo su dispositivi tuoi.') + '</p>' +
+      '<p><b>Nessun backup centrale.</b> Se perdi la passkey, la scatola si salva solo con il foglio' + (conFrase ? ' e la frase' : '') +
+      ': nessuno, nemmeno l\'Autore, può ridartela.</p>';
+    // I consigli (deciso 6/12): la schermata Home solo se la memoria è stata provata a mano, in forma condizionale.
+    if (nata.memoria !== 'cartella') {
+      h += '<p class="sotto">Se usi un iPhone o un iPad, aggiungi questa pagina alla schermata Home: così dopo una lunga assenza non dovrai ricaricare la scatola dal file.</p>';
+    }
+    fineBox.style.display = '';
+    fineTesto.textContent = '';
+    fineCartella.style.display = 'none';
+    fineAMano.style.display = 'none';
+    riepilogoEl.innerHTML = h;
+    riepilogoEl.style.display = '';
+    bRiapriS.disabled = false;
+    mostra('La scatola è nata.', 'ok');
+  }
+  function testoSicuro(t) { return String(t || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  // Alla riapertura: una scatola nata si riconosce e non si tenta una ripresa.
+  function mostraNata(stato) {
+    var f = null;
+    try { f = leggiFileScatola(stato.scatola); } catch (e) {}
+    fineNascosta();
+    bCrea.disabled = true;
+    bAvanti.disabled = true;
+    bRiapriS.disabled = !f;
+    scrivi('Scatola nata: «' + stato.nome + '», memoria ' + (stato.memoria === 'cartella' ? 'nella cartella «' + stato.cartella + '»' : 'salvata a mano') +
+      (f ? '; file della scatola in memoria, versione ' + f.versione + ', passkey ' + f.passkey + '.' : '; il file della scatola in memoria NON si legge.'));
+    mostra('Scatola nata: «' + stato.nome + '». (Il notaio vero aprirebbe qui la scatola; per la prova: «Scatola nata: riapri con la passkey».)', f ? 'ok' : 'no');
+  }
+
+  // Solo per la prova: la strada di ogni ingresso futuro, da una scatola nata.
+  // Passkey e PRF, cassaforte, chiave di cifratura, contenuto del file, Nascita verificata, coppia della Nascita.
+  bRiapriS.addEventListener('click', async function () {
+    var stato, f, v = null, chiave = null;
+    try {
+      stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'nata') { scrivi('Nessuna scatola nata.'); return; }
+      f = leggiFileScatola(stato.scatola);
+    } catch (e) { mostraFineErrore(e); return; }
+    bRiapriS.disabled = true;
+    msg.textContent = 'Conferma con la passkey per riaprire la scatola…'; msg.className = 'attesa';
+    try {
+      v = await chiediPrf({ dominio: location.hostname, credenziale: f.passkey });
+      if (!v) throw errore('PrfAssente', 'nessun valore');
+      chiave = await apriCassaforte(v, f.cassaforte, f.passkey);
+      var dentro = await apriContenuto(f, chiave);
+      await verificaNascita(dentro.nascita);
+      var n = JSON.parse(new TextDecoder().decode(daB64url(dentro.nascita.testo)));
+      var coppia = await coppiaDa(chiave);
+      if (coppia.pubblica !== n.cifratura) throw errore('CoppiaInstabile', 'la coppia rifatta non è quella della Nascita');
+      scrivi('PROVA: scatola riaperta dalla memoria del browser: passkey, cassaforte, contenuto del file aperto, Nascita verificata (firma, dominio), coppia di cifratura uguale a quella della Nascita.');
+      msg.textContent = 'Scatola riaperta con la passkey: la cassaforte dà la chiave giusta, il file si apre e la Nascita torna.';
+      msg.className = 'ok';
+    } catch (e) {
+      var amb = MESSAGGI.cassaforte[e.name] ? 'cassaforte' : (MESSAGGI.prf[e.name] ? 'prf' : (MESSAGGI.fine[e.name] ? 'fine' : (MESSAGGI.nascita && MESSAGGI.nascita[e.name] ? 'nascita' : 'conferma')));
+      mostraMsg(amb, e);
+    } finally {
+      if (v) v.fill(0);
+      if (chiave) chiave.fill(0);
+      bRiapriS.disabled = false;
+    }
+  });
+
   // ---------- Solo per la prova: riaprire la cassaforte con la passkey ----------
   // È la strada di ogni ingresso futuro: un tocco, la PRF, la cassaforte, la coppia rifatta e confrontata.
   var bRiapri = document.getElementById('riapri');
@@ -2087,6 +2442,11 @@
     try {
       var vecchio = await leggi(CHIAVE);
       if (vecchio && vecchio.segno === 'in nascita') await segnalaGestore(vecchio);
+      if (vecchio && vecchio.segno === 'nata') {
+        var fv = null;
+        try { fv = leggiFileScatola(vecchio.scatola); } catch (x) {}
+        await segnalaGestore({ credenziale: fv ? fv.passkey : null, utente: vecchio.utente, nome: vecchio.nome });
+      }
       await svuotaMem();
       togliSessione();
       chiudiAMano();
