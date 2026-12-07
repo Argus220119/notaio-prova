@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine. Versione 12.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine. Versione 12.1.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -343,7 +343,8 @@
       TipoSbagliato: ['passkey-non-supportata', 'Il tuo gestore delle password ha creato una passkey di un tipo che la scatola non usa. Usa il Gestore delle password di Google o Password di Apple.']
     },
     amano: {
-      AbortError: ['amano-annullato', 'Il salvataggio è stato annullato. Riprova con «Salva», oppure usa «Scarica».'],
+      AbortError: ['amano-incerto', 'Se il file non si è salvato, riprova con «Salva» o usa «Scarica». Se l\'hai salvato, ricaricalo qui sotto.'],
+      SalvaAnnullato: ['amano-annullato', 'Salvataggio annullato. Riprova con «Salva», oppure usa «Scarica».'],
       NotAllowedError: ['amano-rifiutato', 'Il browser non lascia condividere il file. Usa «Scarica».'],
       NessunFile: ['amano-nessun-file', 'Non hai scelto nessun file. Ricarica il file di prova che hai appena salvato.'],
       FileDiverso: ['amano-file-diverso', 'Il file caricato non è quello appena preparato (forse una copia vecchia). Ricarica il file appena salvato: a volte il telefono gli aggiunge «(1)» al nome.'],
@@ -393,7 +394,8 @@
       // Corretto il 6/12 dopo la prova sull'OPPO: l'app di destinazione può rispondere «annullato» anche se ha salvato
       // (Download scelto, poi Documenti nella stessa schermata). La pagina non lo sa: decide la ricarica.
       AbortError: ['foglio-salva-incerto', 'Se il foglio non si è salvato, riprova con «Salva» o usa «Scarica». Se l\'hai salvato, ricaricalo qui sotto per controllarlo.'],
-      NotAllowedError: ['foglio-salva-rifiutato', 'Il browser non lascia condividere il foglio. Usa «Scarica».']
+      NotAllowedError: ['foglio-salva-rifiutato', 'Il browser non lascia condividere il foglio. Usa «Scarica».'],
+      SalvaAnnullato: ['foglio-salva-annullato', 'Salvataggio annullato. Riprova con «Salva», oppure usa «Scarica».']
     },
     // Versione 12: la Fine, la scrittura del file della scatola.
     fine: {
@@ -411,6 +413,7 @@
       ScatolaDiversa: ['fine-file-diverso', 'Questo non è il file appena preparato: è di un\'altra scatola, di una nascita di prima, oppure è stato modificato. Ricarica il file appena salvato.'],
       AbortError: ['fine-salva-incerto', 'Se il file non si è salvato, riprova con «Salva» o usa «Scarica». Se l\'hai salvato, ricaricalo qui sotto.'],
       ShareNegata: ['fine-salva-rifiutato', 'Il browser non lascia condividere il file. Usa «Scarica».'],
+      SalvaAnnullato: ['fine-salva-annullato', 'Salvataggio annullato. Riprova con «Salva», oppure usa «Scarica».'],
       ContenutoNonTorna: ['fine-contenuto', 'Il file della scatola appena preparato non si riapre uguale. Non è un errore tuo: ricarica la pagina e rifai la nascita.']
     }
   };
@@ -737,6 +740,42 @@
     }
   });
 
+  // ---------- «Salva»: la cosa giusta su ogni dispositivo (deciso 7/12 notte, versione 12.1) ----------
+  // Sul PC (Chrome, Edge) la finestra «Salva con nome»: si sceglie la cartella e si vede il nome. Sul telefono la condivisione,
+  // che lì salva. Dove non c'è né l'una né l'altra, «Salva» non compare: resta «Scarica». La verifica non cambia: si ricarica.
+  function salvaConNomeC() { return typeof window.showSaveFilePicker === 'function'; }
+  function condivisioneC() {
+    try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.txt', { type: 'text/plain' })] })); }
+    catch (e) { return false; }
+  }
+  // Restituisce come è stato salvato: 'salva con nome' (e allora è salvato davvero) o 'condivisione' (la pagina non sa).
+  async function salvaFile(file, descrizione, estensione) {
+    if (salvaConNomeC()) {
+      var h;
+      var tipi = {}; tipi[file.type] = [estensione];
+      try { h = await window.showSaveFilePicker({ suggestedName: file.name, types: [{ description: descrizione, accept: tipi }] }); }
+      catch (e) { if (e && e.name === 'AbortError') throw errore('SalvaAnnullato', 'finestra «Salva con nome» chiusa'); throw e; }
+      var w = await h.createWritable();
+      await w.write(file);
+      await w.close();
+      return { come: 'salva con nome', nome: h.name };
+    }
+    if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+      await navigator.share({ files: [file] });
+      return { come: 'condivisione' };
+    }
+    throw errore('NotAllowedError', 'né «Salva con nome» né condivisione dei file');
+  }
+  function rigaSalvato(r, cosa) {
+    return r.come === 'salva con nome'
+      ? cosa + ' salvato con «Salva con nome» come «' + r.nome + '» (la pagina non sa in quale cartella: per questo si ricarica).'
+      : 'Condivisione ' + (cosa === 'Foglio' ? 'del foglio' : 'del file') + ' chiusa senza errori (la pagina non sa se e dove è stato salvato: per questo si ricarica).';
+  }
+  (function () {
+    var c = salvaConNomeC() || condivisioneC();
+    ['amSalva', 'foglioSalva', 'fineSalva'].forEach(function (id) { var b = document.getElementById(id); if (b) b.style.display = c ? '' : 'none'; });
+  })();
+
   // ---------- Passo 2 dove la cartella manca: la prova a mano (3ter) ----------
   var amBox = document.getElementById('amano');
   var amIn = document.getElementById('amCarica');
@@ -757,13 +796,11 @@
   document.getElementById('amSalva').addEventListener('click', async function () {
     if (!am) return;
     try {
-      if (!navigator.share) throw errore('NotAllowedError', 'navigator.share assente');
-      await navigator.share({ files: [am.file] });
-      scrivi('Condivisione chiusa senza errori (la pagina non sa se e dove il file è stato salvato).');
+      scrivi(rigaSalvato(await salvaFile(am.file, 'File di prova', '.txt'), 'File di prova'));
     } catch (e) {
       var t = traduci('amano', e);
-      scrivi('ERRORE [' + t.codice + '] ' + t.tecnico);
-      mostra(t.testo, 'no');
+      scrivi((e.name === 'AbortError' ? 'Condivisione chiusa con «annullato» (può essere salvato lo stesso) [' : 'ERRORE [') + t.codice + '] ' + t.tecnico);
+      mostra(t.testo, e.name === 'AbortError' ? 'corso' : 'no');
     }
   });
 
@@ -1782,9 +1819,7 @@
     if (!foglioLavoro) return;
     try {
       var file = new File([foglioLavoro.blob], foglioLavoro.nome, { type: 'image/png' });
-      if (!navigator.share || (navigator.canShare && !navigator.canShare({ files: [file] }))) throw errore('NotAllowedError', 'la condivisione dei file non c\'è');
-      await navigator.share({ files: [file] });
-      scrivi('Condivisione del foglio chiusa senza errori (la pagina non sa se e dove è stato salvato: per questo si ricarica).');
+      scrivi(rigaSalvato(await salvaFile(file, 'Foglio della scatola', '.png'), 'Foglio'));
     } catch (e) {
       var t = traduci('foglio', e);
       scrivi((e.name === 'AbortError' ? 'Condivisione chiusa con «annullato» (può essere salvato lo stesso) [' : 'ERRORE [') + t.codice + '] ' + t.tecnico);
@@ -2244,10 +2279,7 @@
     try {
       var stato = await leggi(CHIAVE);
       if (!stato || stato.passo !== 10 || !stato.scatola) return;
-      var file = fileScatola(stato);
-      if (!navigator.share || (navigator.canShare && !navigator.canShare({ files: [file] }))) throw errore('ShareNegata', 'la condivisione dei file non c\'è');
-      await navigator.share({ files: [file] });
-      scrivi('Condivisione del file della scatola chiusa senza errori (la pagina non sa se e dove è stato salvato: per questo si ricarica).');
+      scrivi(rigaSalvato(await salvaFile(fileScatola(stato), 'File della scatola', '.txt'), 'File della scatola'));
     } catch (e) {
       if (e.name === 'NotAllowedError') e = errore('ShareNegata', e.message);
       if (e.name === 'AbortError') scrivi('Condivisione chiusa con «annullato» (può essere salvato lo stesso).');
