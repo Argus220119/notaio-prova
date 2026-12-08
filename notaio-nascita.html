@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine con il file della scatola come PDF protetto. Versione 12.3.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine con il file della scatola come PDF protetto. Versione 12.4.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -110,7 +110,9 @@
     <button id="riapri" class="secondario" data-testid="riapri" disabled>Cassaforte: riapri con la passkey</button>
     <button id="riapriScatola" class="secondario" data-testid="riapri-scatola" disabled>Scatola nata: riapri con la passkey</button>
     <button id="riapriFile" class="secondario" data-testid="riapri-file" disabled>Scatola nata: riapri dal file</button>
-    <button id="indicaCartella" class="secondario" data-testid="indica-cartella" style="display:none">Indica di nuovo la cartella</button>
+    <button id="indicaCartella" class="secondario" data-testid="indica-file" disabled>Indicami il file della scatola</button>
+    <button id="indicaGuscio" class="secondario" data-testid="indica-guscio" style="display:none">Indicami la cartella dove sta il file</button>
+    <input type="file" id="indicaFileIn" data-testid="indica-file-in" style="display:none">
     <button id="scaricaPdf" class="secondario" data-testid="scarica-pdf" disabled>Scarica il PDF</button>
     <button id="diagnosiAvvisi" class="secondario" data-testid="diagnosi-avvisi" disabled>Diagnosi degli avvisi</button>
     <button id="riscriviAvvisi" class="secondario" data-testid="riscrivi-avvisi" disabled>Riscrivi gli avvisi</button>
@@ -125,6 +127,7 @@
     <p style="margin:2px 0"><label><input type="checkbox" id="pfPermesso" data-testid="pf-permesso"> fingi che il browser abbia ritirato il permesso della cartella</label></p>
     <p style="margin:2px 0"><label><input type="checkbox" id="pfScrittura" data-testid="pf-scrittura"> fingi che la scrittura nella cartella fallisca</label></p>
     <p style="margin:2px 0"><label><input type="checkbox" id="pfCassetto" data-testid="pf-cassetto"> fingi che il cassetto non si possa creare (passo 2 e Fine)</label></p>
+    <p style="margin:2px 0"><label><input type="checkbox" id="pfSenzaFilePicker" data-testid="pf-senza-file-picker"> fingi un browser che non dà il file stesso (come Android)</label></p>
     <p style="margin:2px 0"><label><input type="checkbox" id="pfAvvisoPrimo" data-testid="pf-avviso-primo"> fingi che il primo tentativo di ogni avviso fallisca (Fine)</label></p>
     <p style="margin:2px 0 8px"><label><input type="checkbox" id="pfAlteraPdf" data-testid="pf-altera-pdf"> altera un byte del PDF letto (ricarica a mano e «riapri dal file»)</label></p>
     <button id="mostraFoglio" class="secondario" data-testid="mostra-foglio" disabled>Mostra il foglio</button>
@@ -178,6 +181,7 @@
       <option value="fine|CassettoNonCreato">Fine: cassetto che non si crea</option>
       <option value="fine|GuscioDoppio">Riapertura: due scatole nel guscio</option>
       <option value="fine|GuscioAltraScatola">Riapertura: un'altra scatola nel guscio</option>
+      <option value="fine|AltraScatolaIndicata">Indicato il file di un'altra scatola</option>
       <option value="fine|FileNonTrovato">Riapertura: file della scatola non trovato</option>
       <option value="passkey|ErroreMaiVisto">Errore mai visto</option>
     </select>
@@ -250,6 +254,8 @@
   var DB = 'tessel-notaio';
   var SCAFFALE = 'stato';
   var CHIAVE = 'nascita';
+  var FILE_SCATOLA = 'file-scatola';   // dalla 12.4: il file indicato dall'Utente (dove il browser lo permette)
+  var GUSCIO = 'guscio';               // dalla 12.4: la cartella dove sta il file indicato
   var CARTELLA = 'cartella';   // il riferimento alla cartella scelta, da riusare alla Fine nella stessa sessione
 
   function apri() {
@@ -427,7 +433,8 @@
       CassettoNonCreato: ['fine-cassetto', 'Nella cartella il notaio non riesce a creare le sue cartelle. Premi «Scrivi nella cartella» per riprovare, oppure scegli un\'altra cartella.'],
       GuscioDoppio: ['fine-guscio-doppio', 'Nel guscio di questa scatola ci sono due file della scatola (per esempio una copia). In un guscio sta una scatola sola: lasciane uno solo, quello con il nome com\'era, e riprova.'],
       GuscioAltraScatola: ['fine-guscio-altra', 'Nel guscio di questa scatola c\'è il file di un\'altra scatola. Il notaio non lo tocca. Rimetti nel guscio il file giusto, oppure sposta l\'altro nel suo guscio.'],
-      FileNonTrovato: ['fine-file-non-trovato', 'Il notaio non trova il file della scatola: forse la cartella «Tessel» è stata rinominata o spostata, oppure il file è uscito dal suo guscio. Rimetti com\'era, oppure indicagli di nuovo la cartella che contiene «Tessel».'],
+      FileNonTrovato: ['fine-file-non-trovato', 'Il notaio non trova il file della scatola dove l\'ha visto l\'ultima volta: forse è stato spostato, o è stata spostata o rinominata la cartella che lo contiene. Premi «Indicami il file della scatola» e scegli il file, dovunque sia e con qualunque nome.'],
+      AltraScatolaIndicata: ['fine-altra-scatola-indicata', 'Questo è il file di un\'altra scatola, non di questa. Scegli il file di questa scatola.'],
       VersionePrecedente: ['scatola-versione-precedente', 'Questa è una scatola di prova di una versione precedente del notaio, con il file della scatola di prima: questa versione non la legge. Premi «Svuota la memoria».'],
       AbortError: ['fine-salva-incerto', 'Se il file non si è salvato, riprova con «Salva» o usa «Scarica». Se l\'hai salvato, ricaricalo qui sotto.'],
       ShareNegata: ['fine-salva-rifiutato', 'Il browser non lascia condividere il file. Usa «Scarica».'],
@@ -525,7 +532,8 @@
     bScaricaPdf.disabled = true;
     document.getElementById('diagnosiAvvisi').disabled = true;
     document.getElementById('riscriviAvvisi').disabled = true;
-    bIndica.style.display = 'none';
+    bIndica.disabled = true;
+    bIndicaGuscio.style.display = 'none';
     bCrea.disabled = false;
     bAvanti.disabled = true;
   }
@@ -2712,6 +2720,7 @@
     riepilogoEl.style.display = '';
     bRiapriS.disabled = false;
     bRiapriF.disabled = nata.memoria !== 'cartella';
+    bIndica.disabled = false;
     bScaricaPdf.disabled = false;
     bDiagnosi.disabled = nata.memoria !== 'cartella';
     document.getElementById('riscriviAvvisi').disabled = nata.memoria !== 'cartella';
@@ -2725,7 +2734,7 @@
     bCrea.disabled = true;
     bAvanti.disabled = true;
     if (scatolaVecchia(stato)) {
-      bRiapriS.disabled = true; bRiapriF.disabled = true; bScaricaPdf.disabled = true;
+      bRiapriS.disabled = true; bRiapriF.disabled = true; bScaricaPdf.disabled = true; bIndica.disabled = true;
       scrivi('Scatola nata con una versione di prova precedente (file della scatola di testo): questa versione non la legge.');
       var t = traduci('fine', errore('VersionePrecedente', ''));
       mostra(t.testo, 'corso');
@@ -2734,7 +2743,8 @@
     var f = null;
     try { f = await leggiFileScatola(stato.scatola); } catch (e) { scrivi('Il PDF della scatola in memoria non si legge: ' + e.message + '.'); }
     bRiapriS.disabled = !f;
-    bRiapriF.disabled = stato.memoria !== 'cartella';
+    bRiapriF.disabled = !f || (stato.memoria !== 'cartella' && !stato.dove);
+    bIndica.disabled = !f;
     bScaricaPdf.disabled = !f;
     document.getElementById('diagnosiAvvisi').disabled = stato.memoria !== 'cartella';
     document.getElementById('riscriviAvvisi').disabled = stato.memoria !== 'cartella';
@@ -2845,49 +2855,124 @@
     }
     return byteDi(trovata.fh);
   }
-  async function riapriDallaCartella(h) {
-    var stato = await leggi(CHIAVE);
-    if (!stato || stato.segno !== 'nata' || scatolaVecchia(stato)) { scrivi('Nessuna scatola nata da riaprire.'); return; }
-    var p = await h.queryPermission({ mode: 'read' });
-    if (p !== 'granted') { p = await h.requestPermission({ mode: 'read' }); scrivi('Permesso di lettura della cartella chiesto con un tocco: ' + p + '.'); }
+  // ---- La trasportabilità (candidato 8/12, tarda sera; 12.4): la scatola sta dove l'Utente la mette. ----
+  // Il notaio ricorda l'ultimo posto: il file indicato, la cartella dove sta, oppure la casa di partenza (Tessel nella cartella scelta).
+  // Se lì non la trova, non chiede mai un nome: chiede «indicami il file della scatola».
+  async function permesso(h, modo) {
+    var p = await h.queryPermission({ mode: modo });
+    if (p !== 'granted') { p = await h.requestPermission({ mode: modo }); scrivi('Permesso (' + modo + ') chiesto con un tocco: ' + p + '.'); }
     if (p !== 'granted') throw errore('NotAllowedError', 'permesso ' + p);
-    var letto = forseAlterato(await leggiDallaCartella(h, stato));
-    scrivi('Letto dalla cartella il PDF della scatola: ' + letto.length + ' byte' + (stessaScatola(letto, stato.scatola) ? ', uguale alla copia del browser.' : ', DIVERSO dalla copia del browser.'));
+  }
+  async function leggiDalPosto(stato) {
+    var id = codiceUnicoDa(stato.scatola);
+    if (stato.dove === 'file') {
+      var fh = await leggi(FILE_SCATOLA);
+      if (!fh) throw errore('FileNonTrovato', 'nessun riferimento al file in memoria');
+      await permesso(fh, 'read');
+      var b;
+      try { b = await byteDi(fh); } catch (e) { if (e.name === 'NotFoundError') throw errore('FileNonTrovato', 'il file indicato non c\'è più lì'); throw e; }
+      if (codiceUnicoDa(b) !== id) throw errore('FileNonTrovato', 'al posto del file indicato c\'è un altro file');
+      return { byte: b, dove: 'dal file indicato («' + fh.name + '»)' };
+    }
+    if (stato.dove === 'guscio') {
+      var g = await leggi(GUSCIO);
+      if (!g) throw errore('FileNonTrovato', 'nessun riferimento alla cartella in memoria');
+      await permesso(g, 'read');
+      var t;
+      try { t = await laScatolaNelGuscio(g, id); } catch (e) { if (e.name === 'NotFoundError') throw errore('FileNonTrovato', 'la cartella indicata non c\'è più'); throw e; }
+      if (!t) {
+        var altre = await scatoleNelGuscio(g);
+        if (altre.length) throw errore('GuscioAltraScatola', 'nella cartella «' + g.name + '» c\'è «' + altre[0].nome + '»');
+        throw errore('FileNonTrovato', 'nella cartella «' + g.name + '» la scatola non c\'è più');
+      }
+      if (t.nome !== stato.file) { scrivi('Scatola riconosciuta dal codice unico con un nome diverso: «' + t.nome + '». Il notaio tiene il nome trovato.'); stato.file = t.nome; await scriviERileggi(CHIAVE, stato); }
+      return { byte: await byteDi(t.fh), dove: 'dalla cartella «' + g.name + '»' };
+    }
+    var h = await leggi(CARTELLA);
+    if (!h) throw errore('FileNonTrovato', 'nessun riferimento alla cartella in memoria');
+    await permesso(h, 'read');
+    return { byte: await leggiDallaCartella(h, stato), dove: 'dal file nella cartella' };
+  }
+  async function riapriDaiByte(letto, stato, dove) {
+    letto = forseAlterato(letto);
+    scrivi('Letto il PDF della scatola ' + dove + ': ' + letto.length + ' byte' + (stessaScatola(letto, stato.scatola) ? ', uguale alla copia del browser.' : ', DIVERSO dalla copia del browser.'));
     var f = await leggiFileScatola(letto);
-    msg.textContent = 'Conferma con la passkey per riaprire la scatola dal file…'; msg.className = 'attesa';
-    await riapriDa(f, 'dal file nella cartella');
+    msg.textContent = 'Conferma con la passkey per riaprire la scatola…'; msg.className = 'attesa';
+    await riapriDa(f, dove);
   }
   bRiapriF.addEventListener('click', async function () {
     bRiapriF.disabled = true;
-    bIndica.style.display = 'none';
     try {
-      var h = await leggi(CARTELLA);
-      if (!h) throw errore('CartellaPersa', 'nessun riferimento alla cartella in memoria');
-      await riapriDallaCartella(h);
-    } catch (e) {
-      if (e.name === 'FileNonTrovato' || e.name === 'CartellaPersa' || e.name === 'NotFoundError') bIndica.style.display = '';
-      mostraErroreRiapertura(e);
-    } finally { bRiapriF.disabled = false; }
+      var stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'nata' || scatolaVecchia(stato)) { scrivi('Nessuna scatola nata da riaprire.'); return; }
+      var r = await leggiDalPosto(stato);
+      await riapriDaiByte(r.byte, stato, r.dove);
+    } catch (e) { mostraErroreRiapertura(e); }
+    finally { bRiapriF.disabled = false; }
   });
-  // Il file non si trova: l'Utente indica la cartella che lo contiene (quella scelta, «Tessel» o il cassetto).
+
+  // «Indicami il file della scatola»: l'Utente sceglie il PDF, dovunque sia e con qualunque nome; il notaio lo riconosce dal codice unico.
+  // Dove il browser lo permette (Chrome ed Edge sul PC) il notaio si ricorda il file stesso; altrove lo legge e, per ricordarsi
+  // il posto, chiede la cartella dove sta (dove la cartella si può scegliere); dove non si può, lo legge e basta.
+  var bIndicaGuscio = document.getElementById('indicaGuscio');
+  var indicaIn = document.getElementById('indicaFileIn');
+  async function riconosciIndicato(b, stato) {
+    try { await leggiFileScatola(b); }
+    catch (e) { throw errore('ScatolaIlleggibile', e.message); }
+    if (codiceUnicoDa(b) !== codiceUnicoDa(stato.scatola)) throw errore('AltraScatolaIndicata', 'codice unico diverso');
+  }
   bIndica.addEventListener('click', async function () {
-    var scelta;
-    try { scelta = await window.showDirectoryPicker({ mode: 'readwrite' }); }
+    bIndicaGuscio.style.display = 'none';
+    if (!window.showOpenFilePicker || document.getElementById('pfSenzaFilePicker').checked) { indicaIn.click(); return; }
+    var fh;
+    try { fh = (await window.showOpenFilePicker({ multiple: false }))[0]; }
+    catch (e) { if (e && e.name === 'AbortError') { scrivi('Scelta del file annullata.'); return; } mostraErroreRiapertura(e); return; }
+    try {
+      var stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'nata') return;
+      var b = await byteDi(fh);
+      await riconosciIndicato(b, stato);
+      await scriviMem(FILE_SCATOLA, fh);
+      stato.dove = 'file'; stato.file = fh.name;
+      await scriviERileggi(CHIAVE, stato);
+      scrivi('File indicato: «' + fh.name + '», riconosciuto dal codice unico; il notaio si ricorda il file stesso.');
+      await riapriDaiByte(b, stato, 'dal file indicato («' + fh.name + '»)');
+    } catch (e) { mostraErroreRiapertura(e); }
+  });
+  indicaIn.addEventListener('change', async function () {
+    var f = indicaIn.files && indicaIn.files[0];
+    indicaIn.value = '';
+    if (!f) return;
+    try {
+      var stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'nata') return;
+      var b = new Uint8Array(await f.arrayBuffer());
+      await riconosciIndicato(b, stato);
+      stato.file = f.name;
+      await scriviERileggi(CHIAVE, stato);
+      var puoCartella = !!window.showDirectoryPicker;
+      scrivi('File indicato: «' + f.name + '», riconosciuto dal codice unico. ' + (puoCartella
+        ? 'Questo browser non dà il file stesso: per ricordarsi il posto, il notaio chiederà la cartella dove sta.'
+        : 'Questo browser non lascia scegliere né il file stesso né la cartella: il notaio lo legge e basta.'));
+      if (puoCartella) bIndicaGuscio.style.display = '';
+      await riapriDaiByte(b, stato, 'dal file indicato («' + f.name + '»)');
+    } catch (e) { mostraErroreRiapertura(e); }
+  });
+  bIndicaGuscio.addEventListener('click', async function () {
+    var g;
+    try { g = await window.showDirectoryPicker({ mode: 'readwrite' }); }
     catch (e) { if (e && e.name === 'AbortError') { scrivi('Scelta della cartella annullata.'); return; } mostraErroreRiapertura(e); return; }
     try {
       var stato = await leggi(CHIAVE);
       if (!stato || stato.segno !== 'nata') return;
-      // Si riconosce dove l'Utente è entrato: la cartella scelta, «Tessel» o il cassetto della scatola.
-      var radice = scelta;
-      if (scelta.name === nomeCassetto(stato.nome)) throw errore('FileNonTrovato', 'scelto il cassetto: scegli la cartella che contiene «' + CARTELLA_TESSEL + '»');
-      if (scelta.name === CARTELLA_TESSEL) throw errore('FileNonTrovato', 'scelta «' + CARTELLA_TESSEL + '»: scegli la cartella che la contiene');
-      await leggiDallaCartella(radice, stato);   // FileNonTrovato se lì non c'è
-      await scriviMem(CARTELLA, radice);
-      stato.cartella = radice.name;
+      var t = await laScatolaNelGuscio(g, codiceUnicoDa(stato.scatola));
+      if (!t) throw errore('FileNonTrovato', 'nella cartella «' + g.name + '» non c\'è il file di questa scatola');
+      await scriviMem(GUSCIO, g);
+      stato.dove = 'guscio'; stato.file = t.nome;
       await scriviERileggi(CHIAVE, stato);
-      scrivi('Cartella indicata di nuovo: «' + radice.name + '»; riferimento scritto e riletto.');
-      bIndica.style.display = 'none';
-      await riapriDallaCartella(radice);
+      bIndicaGuscio.style.display = 'none';
+      scrivi('Cartella del file indicata: «' + g.name + '», con dentro «' + t.nome + '»; il notaio si ricorda la cartella.');
+      mostra('Il notaio si ricorda dove sta la scatola: «' + g.name + '».', 'ok');
     } catch (e) { mostraErroreRiapertura(e); }
   });
 
