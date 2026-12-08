@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine. Versione 12.1.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine con il file della scatola come PDF protetto. Versione 12.2.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -109,6 +109,9 @@
     <p><label><input type="checkbox" id="tieni" data-testid="tieni"> Tieni la nascita anche a scheda chiusa, dal passo 7 (prova della cassaforte)</label></p>
     <button id="riapri" class="secondario" data-testid="riapri" disabled>Cassaforte: riapri con la passkey</button>
     <button id="riapriScatola" class="secondario" data-testid="riapri-scatola" disabled>Scatola nata: riapri con la passkey</button>
+    <button id="riapriFile" class="secondario" data-testid="riapri-file" disabled>Scatola nata: riapri dal file</button>
+    <button id="indicaCartella" class="secondario" data-testid="indica-cartella" style="display:none">Indica di nuovo la cartella</button>
+    <button id="scaricaPdf" class="secondario" data-testid="scarica-pdf" disabled>Scarica il PDF</button>
     <p><label><input type="checkbox" id="senzaFrase" data-testid="senza-frase"> Senza frase: la lingua la rende facoltativa e l'Utente non la mette (passo 8)</label></p>
     <p><label><input type="checkbox" id="altera" data-testid="altera"> Altera un byte della Nascita (solo per «verifica di nuovo»)</label></p>
     <p style="margin-bottom:0">Alla lettura del foglio (passo 9):</p>
@@ -118,7 +121,9 @@
     <p style="margin:2px 0 8px"><label><input type="checkbox" id="pfQrDiverso" data-testid="pf-qr-diverso"> altera un byte del QR letto</label></p>
     <p style="margin-bottom:0">Alla Fine (passo 10):</p>
     <p style="margin:2px 0"><label><input type="checkbox" id="pfPermesso" data-testid="pf-permesso"> fingi che il browser abbia ritirato il permesso della cartella</label></p>
-    <p style="margin:2px 0 8px"><label><input type="checkbox" id="pfScrittura" data-testid="pf-scrittura"> fingi che la scrittura nella cartella fallisca</label></p>
+    <p style="margin:2px 0"><label><input type="checkbox" id="pfScrittura" data-testid="pf-scrittura"> fingi che la scrittura nella cartella fallisca</label></p>
+    <p style="margin:2px 0"><label><input type="checkbox" id="pfCassetto" data-testid="pf-cassetto"> fingi che il cassetto non si possa creare (passo 2 e Fine)</label></p>
+    <p style="margin:2px 0 8px"><label><input type="checkbox" id="pfAlteraPdf" data-testid="pf-altera-pdf"> altera un byte del PDF letto (ricarica a mano e «riapri dal file»)</label></p>
     <button id="mostraFoglio" class="secondario" data-testid="mostra-foglio" disabled>Mostra il foglio</button>
     <button id="mostraNascitaBtn" class="secondario" data-testid="mostra-nascita" disabled>Mostra la Nascita</button>
     <button id="verificaNascita" class="secondario" data-testid="verifica-nascita" disabled>Nascita: verifica di nuovo</button>
@@ -167,6 +172,8 @@
       <option value="foglio|SegretiDiversi">Foglio: segreti diversi (guasto)</option>
       <option value="foglio|QrNonTorna">Foglio: QR disegnato che non si rilegge</option>
       <option value="foglio|LettoreAssente">Foglio: lettore o disegnatore del QR non caricato</option>
+      <option value="fine|CassettoNonCreato">Fine: cassetto che non si crea</option>
+      <option value="fine|FileNonTrovato">Riapertura: file della scatola non trovato</option>
       <option value="passkey|ErroreMaiVisto">Errore mai visto</option>
     </select>
     <button id="simula" class="secondario" data-testid="simula">Simula</button>
@@ -326,10 +333,11 @@
       InvalidModificationError: ['cartella-sola-lettura', 'In questa cartella non si può scrivere. Scegline un\'altra.'],
       SecurityError: ['cartella-protetta', 'Questa cartella è protetta dal sistema. Scegline un\'altra, per esempio in Documenti.'],
       RiletturaDiversa: ['cartella-rilettura', 'Il file riletto dalla cartella è diverso da quello scritto: la cartella non è affidabile. Scegline un\'altra.'],
-      NonTolta: ['cartella-non-tolta', 'Nella cartella è rimasto un file di prova che il notaio non è riuscito a togliere (si chiama Tessel-file-di-prova-LEGGIMI-…). Toglilo tu e riprova, oppure scegli un\'altra cartella.'],
+      NonTolta: ['cartella-non-tolta', 'Nella cartella è rimasta una cartella di prova che il notaio non è riuscito a togliere (si chiama Tessel-cassetto-di-prova-LEGGIMI-…). Toglila tu e riprova, oppure scegli un\'altra cartella.'],
       FunzioneAssente: ['cartella-assente', 'Questo browser non sa scrivere in una cartella scelta da te.'],
       NotReadableError: ['cartella-non-rilegge', 'Il dispositivo non ha lasciato rileggere il file di prova. Di solito è un intoppo di un istante: riprova.'],
-      NotFoundError: ['cartella-sparita', 'La cartella non si trova più: forse è stata spostata o cancellata. Scegline un\'altra.']
+      NotFoundError: ['cartella-sparita', 'La cartella non si trova più: forse è stata spostata o cancellata. Scegline un\'altra.'],
+      CassettoNonCreato: ['cartella-cassetto', 'In questa cartella il notaio non riesce a creare le sue cartelle. Scegline un\'altra, per esempio in Documenti.']
     },
     passkey: {
       NotAllowedError: ['passkey-non-creata', 'La passkey non è stata creata: hai annullato, è scaduto il tempo, oppure manca il blocco dello schermo. Per la scatola serve un PIN, un\'impronta o il volto.'],
@@ -409,8 +417,11 @@
       RiletturaDiversa: ['fine-rilettura', 'Il file scritto nella cartella si rilegge diverso: la cartella non è affidabile. Riprova, oppure scegli un\'altra cartella.'],
       FileEsiste: ['fine-file-esiste', 'Nella cartella c\'è già un file con lo stesso nome, di un\'altra scatola: il notaio non lo sovrascrive. Scegli un\'altra cartella.'],
       NessunFile: ['fine-nessun-file', 'Non hai scelto nessun file. Ricarica il file della scatola che hai appena salvato.'],
-      ScatolaIlleggibile: ['fine-file-illeggibile', 'Questo non è il file della scatola. Ricarica il file «Tessel-scatola-…» che hai appena salvato.'],
-      ScatolaDiversa: ['fine-file-diverso', 'Questo non è il file appena preparato: è di un\'altra scatola, di una nascita di prima, oppure è stato modificato. Ricarica il file appena salvato.'],
+      ScatolaIlleggibile: ['fine-file-illeggibile', 'Questo non è il file della scatola così come l\'ha scritto il notaio: è un altro file, oppure è stato modificato. Ricarica il file «Tessel-scatola-…» che hai appena salvato.'],
+      ScatolaDiversa: ['fine-file-diverso', 'Questo è un file della scatola, ma non quello appena preparato: è di un\'altra scatola o di una nascita di prima. Ricarica il file appena salvato.'],
+      CassettoNonCreato: ['fine-cassetto', 'Nella cartella il notaio non riesce a creare le sue cartelle. Premi «Scrivi nella cartella» per riprovare, oppure scegli un\'altra cartella.'],
+      FileNonTrovato: ['fine-file-non-trovato', 'Il notaio non trova il file della scatola dove l\'ha scritto: forse una cartella o il file sono stati rinominati o spostati. Rimetti i nomi com\'erano, oppure indicagli di nuovo la cartella.'],
+      VersionePrecedente: ['scatola-versione-precedente', 'Questa è una scatola di prova di una versione precedente del notaio, con il file della scatola di prima: questa versione non la legge. Premi «Svuota la memoria».'],
       AbortError: ['fine-salva-incerto', 'Se il file non si è salvato, riprova con «Salva» o usa «Scarica». Se l\'hai salvato, ricaricalo qui sotto.'],
       ShareNegata: ['fine-salva-rifiutato', 'Il browser non lascia condividere il file. Usa «Scarica».'],
       SalvaAnnullato: ['fine-salva-annullato', 'Salvataggio annullato. Riprova con «Salva», oppure usa «Scarica».'],
@@ -503,6 +514,9 @@
     foglioNascosto();
     fineNascosta();
     bRiapriS.disabled = true;
+    bRiapriF.disabled = true;
+    bScaricaPdf.disabled = true;
+    bIndica.style.display = 'none';
     bCrea.disabled = false;
     bAvanti.disabled = true;
   }
@@ -532,9 +546,9 @@
       return;
     }
     scrivi('Trovato in memoria: segno «' + stato.segno + '»' + (stato.passo ? ', ' + nomePasso(stato.passo) : '') + '.');
-    if (stato.segno === 'nata') { mostraNata(stato); return; }
+    if (stato.segno === 'nata') { await mostraNata(stato); return; }
     // Versione 11: una nascita iniziata da una versione precedente non ha le impronte dei testi; non si può finire, si butta.
-    if (stato.segno === 'in nascita' && (!stato.testi || (stato.passo === 10 && !stato.scatola))) {
+    if (stato.segno === 'in nascita' && (!stato.testi || (stato.passo === 10 && !stato.scatola) || scatolaVecchia(stato))) {
       scrivi('Nascita iniziata con una versione precedente del notaio (senza le impronte dei testi): non si può finire, si butta.');
       var esitoV = await segnalaGestore(stato);
       await svuotaMem();
@@ -658,17 +672,28 @@
 
   // ---------- Passo 2: la cartella scelta ----------
   // Si prova e basta: dove la funzione manca, il browser risponde con un TypeError.
-  // Si scrive un file di prova, si rilegge, si confronta, si toglie e si controlla che non ci sia più.
+  // Dalla 12.2 (candidato 8/12, ripresa) la prova si fa dentro un cassetto di prova, come la cartella annidata della Fine:
+  // si crea il cassetto, si scrive il file di prova, si rilegge, si confronta, si toglie il cassetto intero e si controlla.
   async function provaCartella(cartella) {
     var fp = fileDiProva(), nome = fp.nome, contenuto = fp.contenuto;
-    var fh = await cartella.getFileHandle(nome, { create: true });
-    // Da qui il file può esistere: se un controllo fallisce, il notaio prova sempre a toglierlo
-    // prima di dire il problema (candidato 5/12). Se non ci riesce, il file resta ma si spiega da solo.
+    var nomeC = 'Tessel-cassetto-di-prova-LEGGIMI-' + nome.slice(-12, -4);
+    var dir;
     try {
+      if (document.getElementById('pfCassetto').checked) throw errore('NoModificationAllowedError', 'finto: il cassetto non si crea');
+      dir = await cartella.getDirectoryHandle(nomeC, { create: true });
+    } catch (e) {
+      if (e.name === 'NotAllowedError' || e.name === 'NotFoundError') throw e;
+      throw errore('CassettoNonCreato', e.name + ': ' + e.message);
+    }
+    scrivi('Creato il cassetto di prova «' + nomeC + '».');
+    // Da qui il cassetto esiste: se un controllo fallisce, il notaio prova sempre a toglierlo
+    // prima di dire il problema (candidato 5/12). Se non ci riesce, resta ma si spiega da solo.
+    try {
+      var fh = await dir.getFileHandle(nome, { create: true });
       var w = await fh.createWritable();
       await w.write(contenuto);
       await w.close();
-      scrivi('Scritto il file di prova «' + nome + '».');
+      scrivi('Scritto il file di prova «' + nome + '» nel cassetto.');
       if (document.getElementById('rilettura').checked) {
         throw errore('NotReadableError', 'finto: rilettura fallita');
       }
@@ -677,20 +702,20 @@
       scrivi('Riletto e confrontato: uguale.');
     } catch (e) {
       try {
-        await cartella.removeEntry(nome);
-        scrivi('Controllo fallito: il file di prova è stato tolto prima di fermarsi.');
+        await cartella.removeEntry(nomeC, { recursive: true });
+        scrivi('Controllo fallito: il cassetto di prova è stato tolto prima di fermarsi.');
       } catch (x) {
-        scrivi('Controllo fallito, e il file di prova non si è potuto togliere (' + x.name + '): resta nella cartella, ma si spiega da solo.');
+        scrivi('Controllo fallito, e il cassetto di prova non si è potuto togliere (' + x.name + '): resta nella cartella, ma si spiega da solo.');
       }
       throw e;
     }
-    try { await cartella.removeEntry(nome); }
+    try { await cartella.removeEntry(nomeC, { recursive: true }); }
     catch (x) { throw errore('NonTolta', 'removeEntry: ' + x.name + ' ' + x.message); }
     var ancora = true;
-    try { await cartella.getFileHandle(nome); }
+    try { await cartella.getDirectoryHandle(nomeC); }
     catch (x) { if (x.name === 'NotFoundError') ancora = false; else throw x; }
-    if (ancora) throw errore('NonTolta', 'dopo removeEntry il file c\'è ancora');
-    scrivi('Tolto, e controllato: nella cartella non c\'è più.');
+    if (ancora) throw errore('NonTolta', 'dopo removeEntry il cassetto c\'è ancora');
+    scrivi('Tolto il cassetto con il file, e controllato: nella cartella non c\'è più.');
   }
 
   // ---------- Crea la scatola ----------
@@ -1899,9 +1924,11 @@
     // Versione 12: il file della scatola si compone adesso, con la chiave di cifratura ancora nella memoria di lavoro,
     // e si controlla che si riapra uguale; poi i segreti si dimenticano, prima della scrittura nella cartella (deciso 6/12).
     var scatola = await componiFileScatola(stato, cifraturaLavoro);
-    var prova = await apriContenuto(leggiFileScatola(scatola), cifraturaLavoro);
+    var prova;
+    try { prova = await apriContenuto(await leggiFileScatola(scatola), cifraturaLavoro); }
+    catch (x) { throw errore('ContenutoNonTorna', x.message); }
     if (JSON.stringify(prova.nascita) !== JSON.stringify(stato.nascita)) throw errore('ContenutoNonTorna', 'la Nascita riaperta dal file è diversa');
-    scrivi('File della scatola composto: ' + scatola.length + ' caratteri; in chiaro avviso, versione, passkey e cassaforte chiusa; la Nascita cifrata con la chiave della scatola, e riaperta uguale.');
+    scrivi('File della scatola composto: PDF protetto di ' + scatola.length + ' byte; nel vano versione, passkey, cassaforte chiusa e la Nascita cifrata con la chiave della scatola; riletto con la password ricavata dal codice unico e riaperto uguale.');
     dimenticaLavoro();
     stato.foglio = { verificato: true };
     stato.scatola = scatola;
@@ -2105,13 +2132,12 @@
     } catch (e) { throw errore('CassaforteNonApre', 'decifratura: ' + e.name); }
   }
 
-  // ---------- Passo 10: la Fine (versione 12) ----------
-  // Il file della scatola (deciso 7/12 sera): in chiaro solo una riga di avviso, la versione, l'identificativo
-  // della passkey e la cassaforte chiusa; il resto (la Nascita, domani le voci) cifrato con una chiave ricavata
-  // dalla chiave di cifratura della scatola. Nome «Tessel-scatola-» più il codice breve, «.txt».
+  // ---------- Passo 10: la Fine (versione 12; dalla 12.2 il file è un PDF protetto) ----------
+  // Il contenuto del file della scatola (deciso 7/12 sera): la versione, l'identificativo della passkey e la cassaforte
+  // chiusa; il resto (la Nascita, domani le voci) cifrato con una chiave ricavata dalla chiave di cifratura della scatola.
+  // Dall'8/12 tutto questo sta nel vano privato di un PDF protetto (vedi qui sotto); la riga di avviso passa nei file d'avviso.
   // Il file si compone alla verifica riuscita del foglio, un attimo prima che i segreti si dimentichino:
   // dopo, la Fine scrive solo byte già cifrati e non ha bisogno di nessun segreto (deciso 6/12).
-  var FILE_AVVISO = 'File della scatola Tessel. Non modificarlo: si apre solo con il notaio. Una modifica lo rende inutilizzabile.';
   var SCATOLA_VERSIONE = 1;
   var ETICHETTA_SCATOLA = 'tessel scatola file versione ';
   var fineBox = document.getElementById('fine');
@@ -2121,17 +2147,50 @@
   var fineIn = document.getElementById('fineCarica');
   var riepilogoEl = document.getElementById('riepilogo');
   var bRiapriS = document.getElementById('riapriScatola');
+  var bRiapriF = document.getElementById('riapriFile');
+  var bIndica = document.getElementById('indicaCartella');
+  var bScaricaPdf = document.getElementById('scaricaPdf');
 
-  function nomeFileScatola(stato) { return 'Tessel-scatola-' + (codiceDelNome(stato.nome) || 'scatola') + '.txt'; }
+  // Il nome (candidato 8/12, ripresa): «non modificare» nel nome, che si vede sempre, anche dove la cartella manca.
+  function codiceScatola(nome) { return codiceDelNome(nome) || 'scatola'; }
+  function nomeFileScatola(stato) { return 'Tessel-scatola-' + codiceScatola(stato.nome) + ' - non modificare.pdf'; }
+  // La cartella annidata (candidato 8/12, ripresa): nella cartella scelta, «Tessel» con il primo avviso; dentro,
+  // il cassetto della scatola con il secondo avviso e il PDF. Le cartelle nascono solo alla Fine.
+  var CARTELLA_TESSEL = 'Tessel';
+  function nomeCassetto(nome) { return 'scatola-' + codiceScatola(nome); }
+  var AVVISO1_NOME = 'LEGGIMI - cartella di Tessel.txt';
+  var AVVISO2_NOME = 'ATTENZIONE - non modificare il file della scatola.txt';
+  // Testi segnaposto: il contenuto è del pavimento, le parole della lingua (passano alla cerniera).
+  function avviso1() {
+    return 'LEGGIMI - LA CARTELLA DI TESSEL\r\n\r\n' +
+      'Questa cartella contiene la memoria delle tue scatole Tessel, una cartella per ogni scatola.\r\n\r\n' +
+      '- Non rinominare e non spostare le cartelle e i file qui dentro: il notaio li cerca con questi nomi.\r\n' +
+      '- Per tenerne una copia in un altro posto, copia la cartella intera, così com\'è.\r\n' +
+      '- Non esiste un backup centrale: nessuno, nemmeno l\'Autore, può ridarti una scatola.\r\n\r\n' +
+      'Questo file serve solo a spiegare. Se lo cancelli non succede niente.\r\n';
+  }
+  function avviso2() {
+    return 'ATTENZIONE - NON MODIFICARE IL FILE DELLA SCATOLA\r\n\r\n' +
+      'Il file «Tessel-scatola-… - non modificare.pdf» qui accanto è la memoria della tua scatola Tessel.\r\n\r\n' +
+      '- È chiuso con una password che nessuno conosce, nemmeno tu: è giusto così.\r\n' +
+      '  Se lo apri, il lettore di PDF ti chiede una password. Chiudi e lascialo stare.\r\n' +
+      '- Il contenuto è cifrato e si apre solo con il notaio di Tessel, con la tua passkey\r\n' +
+      '  (o, se l\'hai persa, con il foglio della scatola e la frase).\r\n' +
+      '- Non modificarlo, non convertirlo, non rinominarlo.\r\n' +
+      '- Puoi copiarlo per tenerne una copia in un altro posto: copialo intero, così com\'è.\r\n' +
+      '- Non esiste un backup centrale: nessuno, nemmeno l\'Autore, può ridarti la scatola.\r\n\r\n' +
+      'Questo file serve solo a spiegare. Se lo cancelli non succede niente.\r\n';
+  }
 
   async function chiaveScatola(chiaveCif, versione) {
     var base = await crypto.subtle.importKey('raw', chiaveCif, 'HKDF', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode(ETICHETTA_SCATOLA + versione) },
       base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
-  // Ciò che entra nel lucchetto oltre al contenuto: versione e identificativo della passkey (scritti in chiaro nel file).
+  // Ciò che entra nel lucchetto oltre al contenuto: versione e identificativo della passkey (nel vano, fuori dal lucchetto della scatola).
   function datiScatola(versione, credenziale) { return new TextEncoder().encode('tessel scatola versione ' + versione + ' ' + credenziale); }
 
+  // Restituisce i byte del PDF protetto.
   async function componiFileScatola(stato, chiaveCif) {
     var dentro = new TextEncoder().encode(JSON.stringify({ nascita: stato.nascita }));
     var iv = casuale(12);
@@ -2139,25 +2198,27 @@
       await chiaveScatola(chiaveCif, SCATOLA_VERSIONE), dentro);
     var dati = { tessel: 'scatola', versione: SCATOLA_VERSIONE, passkey: stato.credenziale, cassaforte: stato.cassaforte,
                  contenuto: { iv: b64url(iv), chiuso: b64url(chiuso) } };
-    return FILE_AVVISO + '\n' + JSON.stringify(dati) + '\n';
+    return pdfScrivi(new TextEncoder().encode(JSON.stringify(dati)));
   }
 
-  // Si legge il contenuto dei campi, non l'impaginazione: a capo e spazi non contano (deciso 7/12 sera).
-  function leggiFileScatola(testo) {
+  // Si legge solo il PDF nella forma del notaio (deciso 8/12, ripresa): qualunque altro file è rifiutato.
+  async function leggiFileScatola(byte) {
+    if (!(byte instanceof Uint8Array)) throw errore('ScatolaIlleggibile', 'non sono byte');
     var d;
-    try {
-      var i = String(testo).indexOf('{');
-      if (i < 0) throw 0;
-      d = JSON.parse(String(testo).slice(i));
-    } catch (e) { throw errore('ScatolaIlleggibile', 'non è un file della scatola'); }
+    try { d = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode((await pdfLeggi(byte)).vano)); }
+    catch (e) { throw errore('ScatolaIlleggibile', e.name === 'PdfForma' ? e.message : 'vano illeggibile (' + e.name + ')'); }
     var c = d && d.cassaforte, k = d && d.contenuto;
     if (!d || d.tessel !== 'scatola' || d.versione !== SCATOLA_VERSIONE || typeof d.passkey !== 'string' ||
         !c || typeof c.iv !== 'string' || typeof c.chiuso !== 'string' || !k || typeof k.iv !== 'string' || typeof k.chiuso !== 'string') {
-      throw errore('ScatolaIlleggibile', 'forma non nota');
+      throw errore('ScatolaIlleggibile', 'forma del vano non nota');
     }
     return { versione: d.versione, passkey: d.passkey, cassaforte: { versione: c.versione, iv: c.iv, chiuso: c.chiuso }, contenuto: { iv: k.iv, chiuso: k.chiuso } };
   }
-  function stessaScatola(a, b) { return JSON.stringify(leggiFileScatola(a)) === JSON.stringify(leggiFileScatola(b)); }
+  // Lo stesso file: byte per byte (il PDF è binario, nessuno lo ritocca senza la password).
+  function stessaScatola(a, b) { return a instanceof Uint8Array && b instanceof Uint8Array && uguali(a, b); }
+  // Le scatole di prova nate con la 12.1 avevano un file di testo: questa versione non le legge (deciso 8/12, ripresa).
+  function scatolaVecchia(stato) { return !!stato && typeof stato.scatola === 'string'; }
+  function passkeyVecchia(testo) { var m = /"passkey":"([A-Za-z0-9_-]+)"/.exec(String(testo || '')); return m ? m[1] : null; }
 
   async function apriContenuto(f, chiaveCif) {
     try {
@@ -2165,6 +2226,224 @@
         await chiaveScatola(chiaveCif, f.versione), daB64url(f.contenuto.chiuso));
       return JSON.parse(new TextDecoder().decode(dentro));
     } catch (e) { throw errore('ContenutoNonTorna', 'il contenuto non si apre (' + e.name + ')'); }
+  }
+
+  // ---------- Versione 12.2: il file della scatola come PDF protetto (deciso 8/12) ----------
+  // Protezione standard dei PDF del 2017 (AES a 256 bit, revisione 6). La password non la conosce nessuno:
+  // si ricava dal codice unico del PDF (sedici byte a sorte, fuori dal lucchetto) con un'etichetta che porta
+  // la versione; una per ogni file (deciso 8/12, ripresa). Anche quella del proprietario si ricava: vuota, il
+  // lettore aprirebbe il file senza chiedere. Il contenuto della scatola sta in un vano privato, appeso
+  // all'indice con un nome nostro (deciso 8/12, ripresa); la pagina interna dice che cos'è il file.
+  // Il notaio legge solo la sua forma (deciso 8/12, ripresa): estrae i pezzi, ricompone il PDF con lo stesso
+  // scrittore e confronta byte per byte; qualunque altro file è rifiutato.
+  var PDF_VERSIONE = 1;
+  var ETICHETTA_PDF_APERTURA = 'tessel pdf password di apertura versione ';
+  var ETICHETTA_PDF_PROPRIETARIO = 'tessel pdf password del proprietario versione ';
+  var PDF_PERMESSI = -3392;   // come lo strumento standard dei campioni dell'8/12
+  var PDF_PAGINA = [
+    'File della scatola Tessel.',
+    '',
+    'Questo file è la memoria di una scatola Tessel.',
+    'Il contenuto è cifrato e si apre solo con il notaio di Tessel,',
+    'con la passkey o, dopo una perdita, con il foglio della scatola.',
+    '',
+    'Non modificarlo, non convertirlo, non rinominarlo.',
+    'Per tenerne una copia, copialo intero, così com\'è.',
+    'Non esiste un backup centrale.'
+  ];
+
+  function pdfAscii(t) { var b = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) b[i] = t.charCodeAt(i) & 255; return b; }
+  function pdfEsa(b) { return Array.prototype.map.call(b, function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }
+  function pdfDaEsa(h) { var b = new Uint8Array(h.length / 2); for (var i = 0; i < b.length; i++) b[i] = parseInt(h.substr(i * 2, 2), 16); return b; }
+  function pdfUnisci(parti) {
+    var n = 0; parti.forEach(function (p) { n += p.length; });
+    var out = new Uint8Array(n), i = 0;
+    parti.forEach(function (p) { out.set(p, i); i += p.length; });
+    return out;
+  }
+  // Testo della pagina: caratteri latini (è, à, ò…) con i loro codici, parentesi e barre protette.
+  function pdfTesto(t) {
+    var s = '';
+    for (var i = 0; i < t.length; i++) {
+      var c = t.charCodeAt(i), ch = t.charAt(i);
+      if (ch === '(' || ch === ')' || ch === '\\') s += '\\' + ch;
+      else if (c >= 32 && c < 127) s += ch;
+      else if (c >= 160 && c < 256) s += '\\' + c.toString(8);
+      else s += '?';
+    }
+    return s;
+  }
+  function pdfContenutoPagina() {
+    var s = 'BT\n/F1 13 Tf\n56 780 Td\n16 TL\n';
+    PDF_PAGINA.forEach(function (r, i) { s += (i ? 'T*\n' : '') + '(' + pdfTesto(r) + ') Tj\n'; });
+    return pdfAscii(s + 'ET\n');
+  }
+
+  // La password: dal codice unico, con l'etichetta e la versione; 32 caratteri (base64url di 24 byte):
+  // alcuni programmi (poppler) tengono solo i primi 32 caratteri, e il Programmatore deve poterla usare ovunque.
+  async function pdfPassword(id, etichetta, versione) {
+    return pdfAscii(b64url(await ricava(id, etichetta + versione, 24)));
+  }
+
+  // AES-CBC senza riempimento, con quello che offre il browser (il riempimento si toglie o si rimette a mano).
+  async function aesChiave(k, uso) { return crypto.subtle.importKey('raw', k, { name: 'AES-CBC' }, false, [uso]); }
+  async function aesCifraNudo(k, iv, dati) {
+    var c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv: iv }, await aesChiave(k, 'encrypt'), dati));
+    return c.slice(0, dati.length);
+  }
+  async function aesDecifraNudo(k, iv, dati) {
+    // Si aggiunge un blocco che, decifrato, dà un riempimento valido: così il browser accetta di decifrare.
+    var ultimo = dati.length ? dati.slice(dati.length - 16) : iv;
+    var riemp = new Uint8Array(16).fill(16);
+    var extra = await aesCifraNudo(k, ultimo, riemp);
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: iv }, await aesChiave(k, 'decrypt'), pdfUnisci([dati, extra])));
+  }
+
+  // L'impronta della revisione 6 (algoritmo 2.B della norma PDF 2.0).
+  async function pdfImpronta(pw, sale, udata) {
+    var k = new Uint8Array(await crypto.subtle.digest('SHA-256', pdfUnisci([pw, sale, udata])));
+    for (var giro = 0; ; giro++) {
+      var uno = pdfUnisci([pw, k, udata]);
+      var k1 = new Uint8Array(uno.length * 64);
+      for (var r = 0; r < 64; r++) k1.set(uno, r * uno.length);
+      var e = await aesCifraNudo(k.slice(0, 16), k.slice(16, 32), k1);
+      var somma = 0;
+      for (var i = 0; i < 16; i++) somma += e[i];
+      var alg = ['SHA-256', 'SHA-384', 'SHA-512'][somma % 3];
+      k = new Uint8Array(await crypto.subtle.digest(alg, e));
+      if (giro >= 63 && e[e.length - 1] <= giro - 31) break;
+    }
+    return k.slice(0, 32);
+  }
+
+  // Le voci della protezione (U, UE, O, OE, Perms) per una chiave del file e le due password.
+  async function pdfProtezione(chiaveFile, pwA, pwP) {
+    var zero = new Uint8Array(16), vuoto = new Uint8Array(0);
+    var uv = casuale(8), uk = casuale(8);
+    var U = pdfUnisci([await pdfImpronta(pwA, uv, vuoto), uv, uk]);
+    var UE = await aesCifraNudo(await pdfImpronta(pwA, uk, vuoto), zero, chiaveFile);
+    var ov = casuale(8), ok = casuale(8);
+    var O = pdfUnisci([await pdfImpronta(pwP, ov, U), ov, ok]);
+    var OE = await aesCifraNudo(await pdfImpronta(pwP, ok, U), zero, chiaveFile);
+    var p = new Uint8Array(16);
+    new DataView(p.buffer).setInt32(0, PDF_PERMESSI, true);
+    p.set([255, 255, 255, 255, 84, 97, 100, 98], 4);   // 0xFFFFFFFF, «T» (metadati cifrati), «adb»
+    p.set(casuale(4), 12);
+    var Perms = await aesCifraNudo(chiaveFile, zero, p);
+    return { U: U, UE: UE, O: O, OE: OE, Perms: Perms };
+  }
+
+  async function pdfCifraFlusso(chiaveFile, dati) {
+    var iv = casuale(16);
+    var c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv: iv }, await aesChiave(chiaveFile, 'encrypt'), dati));
+    return pdfUnisci([iv, c]);
+  }
+  async function pdfDecifraFlusso(chiaveFile, dati) {
+    if (dati.length < 32 || dati.length % 16) throw errore('PdfForma', 'flusso cifrato di lunghezza sbagliata');
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: dati.slice(0, 16) }, await aesChiave(chiaveFile, 'decrypt'), dati.slice(16)));
+  }
+
+  // Lo scrittore della forma fissa: dagli stessi pezzi, sempre gli stessi byte.
+  function pdfComponi(p) {
+    var parti = [], pos = 0, posti = [];
+    function metti(b) { parti.push(b); pos += b.length; }
+    function testo(t) { metti(pdfAscii(t)); }
+    function oggetto(n, corpo, flusso) {
+      posti[n] = pos;
+      if (flusso) {
+        testo(n + ' 0 obj\n<< /Length ' + flusso.length + ' >>\nstream\n');
+        metti(flusso);
+        testo('\nendstream\nendobj\n');
+      } else testo(n + ' 0 obj\n' + corpo + '\nendobj\n');
+    }
+    testo('%PDF-1.7\n');
+    metti(new Uint8Array([37, 0xE2, 0xE3, 0xCF, 0xD3, 10]));
+    oggetto(1, '<< /Type /Catalog /Pages 2 0 R /TesselScatola 5 0 R /Extensions << /ADBE << /BaseVersion /1.7 /ExtensionLevel 8 >> >> >>');
+    oggetto(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    oggetto(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 6 0 R >> >> /Contents 4 0 R >>');
+    oggetto(4, null, p.pagina);
+    oggetto(5, null, p.vano);
+    oggetto(6, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    oggetto(7, '<< /Filter /Standard /V 5 /R 6 /Length 256 /CF << /StdCF << /AuthEvent /DocOpen /CFM /AESV3 /Length 32 >> >> /StmF /StdCF /StrF /StdCF' +
+      ' /O <' + pdfEsa(p.O) + '> /U <' + pdfEsa(p.U) + '> /OE <' + pdfEsa(p.OE) + '> /UE <' + pdfEsa(p.UE) + '> /P ' + PDF_PERMESSI +
+      ' /Perms <' + pdfEsa(p.Perms) + '> /EncryptMetadata true >>');
+    var xref = pos;
+    var t = 'xref\n0 8\n0000000000 65535 f \n';
+    for (var n = 1; n <= 7; n++) t += String(posti[n]).padStart(10, '0') + ' 00000 n \n';
+    t += 'trailer\n<< /Size 8 /Root 1 0 R /Encrypt 7 0 R /ID [<' + pdfEsa(p.id1) + '> <' + pdfEsa(p.id2) + '>] >>\nstartxref\n' + xref + '\n%%EOF\n';
+    testo(t);
+    return pdfUnisci(parti);
+  }
+
+  // Scrive il PDF della scatola: il vano porta i byte del contenuto (già cifrati con la chiave della scatola).
+  // id: il codice unico; resta lo stesso per tutta la vita della scatola.
+  async function pdfScrivi(vano, id) {
+    id = id || casuale(16);
+    var pwA = await pdfPassword(id, ETICHETTA_PDF_APERTURA, PDF_VERSIONE);
+    var pwP = await pdfPassword(id, ETICHETTA_PDF_PROPRIETARIO, PDF_VERSIONE);
+    var chiaveFile = casuale(32);
+    try {
+      var pr = await pdfProtezione(chiaveFile, pwA, pwP);
+      return pdfComponi({ id1: id, id2: id, U: pr.U, UE: pr.UE, O: pr.O, OE: pr.OE, Perms: pr.Perms,
+        pagina: await pdfCifraFlusso(chiaveFile, pdfContenutoPagina()), vano: await pdfCifraFlusso(chiaveFile, vano) });
+    } finally { chiaveFile.fill(0); }
+  }
+
+  // Estrae i pezzi dalla forma fissa; se ricomposti non danno gli stessi byte, il file non è del notaio.
+  function pdfPezzi(b) {
+    var t = '';
+    for (var i = 0; i < b.length; i++) t += String.fromCharCode(b[i]);
+    function flusso(n) {
+      var m = new RegExp('\\n' + n + ' 0 obj\\n<< /Length (\\d{1,7}) >>\\nstream\\n').exec(t);
+      if (!m) throw errore('PdfForma', 'oggetto ' + n + ' non trovato');
+      var da = m.index + m[0].length, l = +m[1];
+      if (da + l > b.length) throw errore('PdfForma', 'oggetto ' + n + ' troncato');
+      return b.slice(da, da + l);
+    }
+    function esa(nome, l) {
+      var m = new RegExp(' /' + nome + ' <([0-9a-f]{' + (2 * l) + '})>').exec(t);
+      if (!m) throw errore('PdfForma', 'voce ' + nome + ' assente');
+      return pdfDaEsa(m[1]);
+    }
+    if (t.slice(0, 9) !== '%PDF-1.7\n') throw errore('PdfForma', 'non è un PDF');
+    var id = /\/ID \[<([0-9a-f]{32})> <([0-9a-f]{32})>\]/.exec(t);
+    if (!id) throw errore('PdfForma', 'codice unico assente');
+    var p = { id1: pdfDaEsa(id[1]), id2: pdfDaEsa(id[2]), U: esa('U', 48), UE: esa('UE', 32), O: esa('O', 48), OE: esa('OE', 32),
+      Perms: esa('Perms', 16), pagina: flusso(4), vano: flusso(5) };
+    var r = pdfComponi(p);
+    if (r.length !== b.length || !r.every(function (x, k) { return x === b[k]; })) throw errore('PdfForma', 'non è nella forma del notaio');
+    return p;
+  }
+
+  // Legge il PDF della scatola: forma fissa, password dal codice unico, chiave del file controllata, vano aperto.
+  // Ogni pezzo si controlla: password di apertura e del proprietario, chiave del file, permessi, pagina.
+  // Il vano lo controlla poi il lucchetto della scatola (cifratura autenticata, e dentro la firma della Nascita).
+  async function pdfLeggi(b) {
+    var p = pdfPezzi(b);
+    if (!uguali(p.id1, p.id2)) throw errore('PdfForma', 'i due codici unici sono diversi');
+    var pwA = await pdfPassword(p.id1, ETICHETTA_PDF_APERTURA, PDF_VERSIONE);
+    var pwP = await pdfPassword(p.id1, ETICHETTA_PDF_PROPRIETARIO, PDF_VERSIONE);
+    var chiaveFile = null, chiaveP = null;
+    try {
+      var vuoto = new Uint8Array(0), zero = new Uint8Array(16);
+      if (!uguali(await pdfImpronta(pwA, p.U.slice(32, 40), vuoto), p.U.slice(0, 32))) throw errore('PdfForma', 'la password ricavata non apre');
+      chiaveFile = await aesDecifraNudo(await pdfImpronta(pwA, p.U.slice(40, 48), vuoto), zero, p.UE);
+      if (!uguali(await pdfImpronta(pwP, p.O.slice(32, 40), p.U), p.O.slice(0, 32))) throw errore('PdfForma', 'la password del proprietario non torna');
+      chiaveP = await aesDecifraNudo(await pdfImpronta(pwP, p.O.slice(40, 48), p.U), zero, p.OE);
+      if (!uguali(chiaveP, chiaveFile)) throw errore('PdfForma', 'le due chiavi del file sono diverse');
+      var perms = await aesDecifraNudo(chiaveFile, zero, p.Perms);
+      var attesi = new Uint8Array(12);
+      new DataView(attesi.buffer).setInt32(0, PDF_PERMESSI, true);
+      attesi.set([255, 255, 255, 255, 84, 97, 100, 98], 4);
+      if (!uguali(perms.slice(0, 12), attesi)) throw errore('PdfForma', 'permessi o chiave del file sbagliati');
+      var pagina;
+      try { pagina = await pdfDecifraFlusso(chiaveFile, p.pagina); } catch (x) { pagina = null; }
+      if (!pagina || !uguali(pagina, pdfContenutoPagina())) throw errore('PdfForma', 'la pagina interna non è quella del notaio');
+      var vano;
+      try { vano = await pdfDecifraFlusso(chiaveFile, p.vano); }
+      catch (x) { throw errore('PdfForma', 'il vano non si apre (' + x.name + ')'); }
+      return { id: p.id1, vano: vano };
+    } finally { if (chiaveFile) chiaveFile.fill(0); if (chiaveP) chiaveP.fill(0); }
   }
 
   function fineNascosta() {
@@ -2198,6 +2477,25 @@
     }
   }
 
+  // Il cassetto della scatola dentro la cartella scelta: «Tessel», poi «scatola-» più il codice. crea: le crea se mancano.
+  async function apriCassetto(radice, nome, crea) {
+    var opz = crea ? { create: true } : {};
+    try {
+      if (crea && document.getElementById('pfCassetto').checked) throw errore('NoModificationAllowedError', 'finto: il cassetto non si crea');
+      var t = await radice.getDirectoryHandle(CARTELLA_TESSEL, opz);
+      return { tessel: t, cassetto: await t.getDirectoryHandle(nomeCassetto(nome), opz) };
+    } catch (e) {
+      if (!crea && (e.name === 'NotFoundError' || e.name === 'TypeMismatchError')) throw errore('FileNonTrovato', 'cartella «' + CARTELLA_TESSEL + '/' + nomeCassetto(nome) + '» non trovata (' + e.name + ')');
+      if (crea && e.name !== 'NotAllowedError' && e.name !== 'NotFoundError') throw errore('CassettoNonCreato', e.name + ': ' + e.message);
+      throw e;
+    }
+  }
+  async function byteDi(fh) { return new Uint8Array(await (await fh.getFile()).arrayBuffer()); }
+  async function scriviTesto(cartella, nome, testo) {
+    var w = await (await cartella.getFileHandle(nome, { create: true })).createWritable();
+    await w.write(testo); await w.close();
+  }
+
   // conTocco: la scrittura parte da un tocco dell'Utente, quindi si può chiedere il permesso al browser.
   async function scriviNellaCartella(stato, conTocco) {
     try {
@@ -2219,23 +2517,26 @@
         if (p !== 'granted') throw errore('NotAllowedError', 'permesso ' + p);
       }
       var nome = nomeFileScatola(stato);
+      var c = await apriCassetto(h, stato.nome, true);
+      scrivi('Cartelle pronte: «' + h.name + '» › «' + CARTELLA_TESSEL + '» › «' + nomeCassetto(stato.nome) + '».');
       // Un file con lo stesso nome che non è questa scatola non si sovrascrive.
       var esiste = null;
-      try { esiste = await (await (await h.getFileHandle(nome)).getFile()).text(); }
+      try { esiste = await byteDi(await c.cassetto.getFileHandle(nome)); }
       catch (x) { if (x.name !== 'NotFoundError') throw x; }
-      if (esiste !== null) {
-        var mia = false;
-        try { mia = stessaScatola(esiste, stato.scatola); } catch (x) {}
-        if (!mia) throw errore('FileEsiste', '«' + nome + '» esiste già e non è questa scatola');
-      }
-      var fh = await h.getFileHandle(nome, { create: true });
+      if (esiste !== null && !stessaScatola(esiste, stato.scatola)) throw errore('FileEsiste', '«' + nome + '» esiste già e non è questa scatola');
+      var fh = await c.cassetto.getFileHandle(nome, { create: true });
       var w = await fh.createWritable();
       await w.write(stato.scatola);
       await w.close();
       if (document.getElementById('pfScrittura').checked) throw errore('NotReadableError', 'finto: scrittura fallita');
-      var letto = await (await fh.getFile()).text();
-      if (letto !== stato.scatola) throw errore('RiletturaDiversa', 'il file riletto è diverso da quello scritto');
-      scrivi('File della scatola «' + nome + '» scritto nella cartella «' + h.name + '», riletto e confrontato: uguale (' + letto.length + ' caratteri).');
+      var letto = await byteDi(fh);
+      if (!stessaScatola(letto, stato.scatola)) throw errore('RiletturaDiversa', 'il file riletto è diverso da quello scritto');
+      scrivi('File della scatola «' + nome + '» scritto nel cassetto, riletto e confrontato byte per byte: uguale (' + letto.length + ' byte).');
+      // Gli avvisi spiegano e non custodiscono: se la loro scrittura fallisce, la scatola nasce lo stesso (candidato 8/12, ripresa).
+      try { await scriviTesto(c.tessel, AVVISO1_NOME, avviso1()); scrivi('Primo avviso scritto: «' + CARTELLA_TESSEL + '/' + AVVISO1_NOME + '».'); }
+      catch (x) { scrivi('Primo avviso non scritto (' + x.name + '): la scatola nasce lo stesso.'); }
+      try { await scriviTesto(c.cassetto, AVVISO2_NOME, avviso2()); scrivi('Secondo avviso scritto: «' + nomeCassetto(stato.nome) + '/' + AVVISO2_NOME + '».'); }
+      catch (x) { scrivi('Secondo avviso non scritto (' + x.name + '): la scatola nasce lo stesso.'); }
       fineCartella.style.display = 'none';
       await diventaNata(stato, { dove: 'cartella', cartella: h.name, file: nome });
     } catch (e) {
@@ -2273,13 +2574,20 @@
     } catch (e) { mostraFineErrore(e); }
   });
 
-  // ---- Dove la cartella manca: salva e ricarica, come al passo 2. ----
-  function fileScatola(stato) { return new File([stato.scatola], nomeFileScatola(stato), { type: 'text/plain' }); }
+  // ---- Dove la cartella manca: salva e ricarica, come al passo 2. Si salva il solo PDF, con «non modificare» nel nome. ----
+  function fileScatola(stato) { return new File([stato.scatola], nomeFileScatola(stato), { type: 'application/pdf' }); }
+  function scaricaFile(file) {
+    var url = URL.createObjectURL(file);
+    var a = document.createElement('a');
+    a.href = url; a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
   document.getElementById('fineSalva').addEventListener('click', async function () {
     try {
       var stato = await leggi(CHIAVE);
       if (!stato || stato.passo !== 10 || !stato.scatola) return;
-      scrivi(rigaSalvato(await salvaFile(fileScatola(stato), 'File della scatola', '.txt'), 'File della scatola'));
+      scrivi(rigaSalvato(await salvaFile(fileScatola(stato), 'File della scatola', '.pdf'), 'File della scatola'));
     } catch (e) {
       if (e.name === 'NotAllowedError') e = errore('ShareNegata', e.message);
       if (e.name === 'AbortError') scrivi('Condivisione chiusa con «annullato» (può essere salvato lo stesso).');
@@ -2289,13 +2597,16 @@
   document.getElementById('fineScarica').addEventListener('click', async function () {
     var stato = await leggi(CHIAVE);
     if (!stato || stato.passo !== 10 || !stato.scatola) return;
-    var url = URL.createObjectURL(fileScatola(stato));
-    var a = document.createElement('a');
-    a.href = url; a.download = nomeFileScatola(stato);
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    scaricaFile(fileScatola(stato));
     scrivi('Scaricamento del file della scatola «' + nomeFileScatola(stato) + '» avviato.');
   });
+  // Solo per la prova: altera un byte a metà del file letto.
+  function forseAlterato(b) {
+    if (!document.getElementById('pfAlteraPdf').checked) return b;
+    var c = b.slice(); var i = Math.floor(c.length / 2); c[i] ^= 1;
+    scrivi('PROVA: alterato il byte ' + i + ' del file letto.');
+    return c;
+  }
   fineIn.addEventListener('change', async function () {
     var f = fineIn.files && fineIn.files[0];
     fineIn.value = '';
@@ -2304,41 +2615,43 @@
       if (!stato || stato.passo !== 10 || !stato.scatola) { scrivi('Nessuna Fine in corso.'); return; }
       if (!f) throw errore('NessunFile', 'nessun file scelto');
       scrivi('Caricato «' + f.name + '», ' + f.size + ' byte.');
-      var letto = await f.text();
-      leggiFileScatola(letto);   // ScatolaIlleggibile se non è un file della scatola
+      var letto = forseAlterato(new Uint8Array(await f.arrayBuffer()));
+      await leggiFileScatola(letto);   // ScatolaIlleggibile se non è un file della scatola nella forma del notaio
       if (!stessaScatola(letto, stato.scatola)) throw errore('ScatolaDiversa', 'è un file della scatola, ma non questo');
-      scrivi('Confrontato: è il file della scatola appena preparato' + (letto === stato.scatola ? '.' : ' (stessi campi, impaginazione diversa).'));
+      scrivi('Confrontato byte per byte: è il file della scatola appena preparato.');
       fineAMano.style.display = 'none';
       await diventaNata(stato, { dove: 'a mano', file: nomeFileScatola(stato) });
     } catch (e) { mostraFineErrore(e); }
   });
 
   // ---- Il segno «nata» e la memoria del browser dopo (deciso 7/12 sera) ----
-  // Restano: la copia del file della scatola, il riferimento alla cartella, nome e identificativo dell'utente, il segno.
+  // Restano: la copia del file della scatola (dalla 12.2 il PDF intero, deciso 8/12), il riferimento alla cartella, nome e identificativo dell'utente, il segno.
   async function diventaNata(stato, dove) {
     var conFrase = !!(stato.frase && stato.frase.conFrase);
     var nata = { segno: 'nata', scatola: stato.scatola, nome: stato.nome, utente: stato.utente, memoria: stato.memoria };
     if (stato.memoria === 'cartella') nata.cartella = dove.cartella || stato.cartella;
     await scriviERileggi(CHIAVE, nata);
     togliSessione();
-    scrivi('Segno «nata» scritto e riletto. Nella memoria del browser restano solo: la copia cifrata del file della scatola, ' +
+    scrivi('Segno «nata» scritto e riletto. Nella memoria del browser restano solo: la copia del PDF della scatola, ' +
       (nata.cartella ? 'il riferimento alla cartella, ' : '') + 'nome e identificativo dell\'utente, il segno. Tolto tutto ciò che serviva solo alla nascita.');
     mostraRiepilogo(nata, conFrase, dove);
   }
 
   // Il riepilogo della Fine (deciso 6/12; dal 7/12 con il «nessun backup centrale»): dove sta ogni pezzo,
   // le trappole sempre, nessuna domanda e nessun controllo. Il contenuto è del pavimento, le parole della lingua.
+  // Dall'8/12: il PDF chiede una password che nessuno conosce, ed è giusto così (lo dice qui, quando l'Utente è attento).
   function mostraRiepilogo(nata, conFrase, dove) {
     var cod = codiceDelNome(nata.nome), pezzi = [];
     pezzi.push('<b>La passkey</b>: nel gestore delle password, con il nome «' + testoSicuro(nata.nome) + '».');
     pezzi.push('<b>Il foglio</b>: dove l\'hai salvato (il file «Tessel-foglio-' + cod + '.png»).');
     if (conFrase) pezzi.push('<b>La frase</b>: dove l\'hai annotata, in un posto diverso dal foglio.');
     pezzi.push(nata.memoria === 'cartella'
-      ? '<b>La memoria</b>: nella cartella «' + testoSicuro(nata.cartella) + '», file «' + dove.file + '». Da qui si aggiorna da sola.'
-      : '<b>La memoria</b>: il file «' + dove.file + '», dove l\'hai salvato.');
+      ? '<b>La memoria</b>: nella cartella «' + testoSicuro(nata.cartella) + '», dentro «' + CARTELLA_TESSEL + '» e poi «' + nomeCassetto(nata.nome) + '», il file «' + testoSicuro(dove.file) + '». Da qui si aggiorna da sola.'
+      : '<b>La memoria</b>: il file «' + testoSicuro(dove.file) + '», dove l\'hai salvato.');
     pezzi.push('<b>La scatola viva</b>: in questo browser.');
     var h = '<p><b>La scatola è nata.</b> Dove sta ogni pezzo:</p><ul style="margin:6px 0 10px 18px;padding:0">' +
       pezzi.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
+      '<p><b>Il file della scatola è un PDF chiuso con una password che nessuno conosce, nemmeno tu: è giusto così.</b> Se lo apri con un lettore di PDF ti chiede la password: chiudi e lascialo stare. Si apre solo con il notaio. Non modificarlo e non rinominarlo; per una copia, copialo intero.</p>' +
       '<p><b>Le trappole.</b> Se passkey, foglio e memoria stanno nello stesso dispositivo o nello stesso account (per esempio tutto sul telefono, o tutto nell\'account Google), si perdono tutti insieme.' +
       (conFrase ? ' Foglio e frase non vanno nello stesso posto.' : ' Senza frase il foglio è la chiave: tienilo solo su dispositivi tuoi.') + '</p>' +
       '<p><b>Nessun backup centrale.</b> Se perdi la passkey, la scatola si salva solo con il foglio' + (conFrase ? ' e la frase' : '') +
@@ -2354,34 +2667,38 @@
     riepilogoEl.innerHTML = h;
     riepilogoEl.style.display = '';
     bRiapriS.disabled = false;
+    bRiapriF.disabled = nata.memoria !== 'cartella';
+    bScaricaPdf.disabled = false;
     mostra('La scatola è nata.', 'ok');
   }
   function testoSicuro(t) { return String(t || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   // Alla riapertura: una scatola nata si riconosce e non si tenta una ripresa.
-  function mostraNata(stato) {
-    var f = null;
-    try { f = leggiFileScatola(stato.scatola); } catch (e) {}
+  async function mostraNata(stato) {
     fineNascosta();
     bCrea.disabled = true;
     bAvanti.disabled = true;
+    if (scatolaVecchia(stato)) {
+      bRiapriS.disabled = true; bRiapriF.disabled = true; bScaricaPdf.disabled = true;
+      scrivi('Scatola nata con una versione di prova precedente (file della scatola di testo): questa versione non la legge.');
+      var t = traduci('fine', errore('VersionePrecedente', ''));
+      mostra(t.testo, 'corso');
+      return;
+    }
+    var f = null;
+    try { f = await leggiFileScatola(stato.scatola); } catch (e) { scrivi('Il PDF della scatola in memoria non si legge: ' + e.message + '.'); }
     bRiapriS.disabled = !f;
-    scrivi('Scatola nata: «' + stato.nome + '», memoria ' + (stato.memoria === 'cartella' ? 'nella cartella «' + stato.cartella + '»' : 'salvata a mano') +
-      (f ? '; file della scatola in memoria, versione ' + f.versione + ', passkey ' + f.passkey + '.' : '; il file della scatola in memoria NON si legge.'));
-    mostra('Scatola nata: «' + stato.nome + '». (Il notaio vero aprirebbe qui la scatola; per la prova: «Scatola nata: riapri con la passkey».)', f ? 'ok' : 'no');
+    bRiapriF.disabled = stato.memoria !== 'cartella';
+    bScaricaPdf.disabled = !f;
+    scrivi('Scatola nata: «' + stato.nome + '», memoria ' + (stato.memoria === 'cartella' ? 'nella cartella «' + stato.cartella + '» › «' + CARTELLA_TESSEL + '» › «' + nomeCassetto(stato.nome) + '»' : 'salvata a mano') +
+      (f ? '; PDF della scatola in memoria (' + stato.scatola.length + ' byte), versione ' + f.versione + ', passkey ' + f.passkey + '.' : '; il PDF della scatola in memoria NON si legge.'));
+    mostra('Scatola nata: «' + stato.nome + '». (Il notaio vero aprirebbe qui la scatola; per la prova: «Scatola nata: riapri con la passkey» o «riapri dal file».)', f ? 'ok' : 'no');
   }
 
-  // Solo per la prova: la strada di ogni ingresso futuro, da una scatola nata.
-  // Passkey e PRF, cassaforte, chiave di cifratura, contenuto del file, Nascita verificata, coppia della Nascita.
-  bRiapriS.addEventListener('click', async function () {
-    var stato, f, v = null, chiave = null;
-    try {
-      stato = await leggi(CHIAVE);
-      if (!stato || stato.segno !== 'nata') { scrivi('Nessuna scatola nata.'); return; }
-      f = leggiFileScatola(stato.scatola);
-    } catch (e) { mostraFineErrore(e); return; }
-    bRiapriS.disabled = true;
-    msg.textContent = 'Conferma con la passkey per riaprire la scatola…'; msg.className = 'attesa';
+  // La strada di ogni ingresso futuro, da un file della scatola: passkey e PRF, cassaforte, chiave di cifratura,
+  // contenuto, Nascita verificata, coppia della Nascita.
+  async function riapriDa(f, fonte) {
+    var v = null, chiave = null;
     try {
       v = await chiediPrf({ dominio: location.hostname, credenziale: f.passkey });
       if (!v) throw errore('PrfAssente', 'nessun valore');
@@ -2391,17 +2708,93 @@
       var n = JSON.parse(new TextDecoder().decode(daB64url(dentro.nascita.testo)));
       var coppia = await coppiaDa(chiave);
       if (coppia.pubblica !== n.cifratura) throw errore('CoppiaInstabile', 'la coppia rifatta non è quella della Nascita');
-      scrivi('PROVA: scatola riaperta dalla memoria del browser: passkey, cassaforte, contenuto del file aperto, Nascita verificata (firma, dominio), coppia di cifratura uguale a quella della Nascita.');
-      msg.textContent = 'Scatola riaperta con la passkey: la cassaforte dà la chiave giusta, il file si apre e la Nascita torna.';
+      scrivi('PROVA: scatola riaperta ' + fonte + ': PDF letto con la password ricavata, passkey, cassaforte, contenuto aperto, Nascita verificata (firma, dominio), coppia di cifratura uguale a quella della Nascita.');
+      msg.textContent = 'Scatola riaperta ' + fonte + ' con la passkey: il PDF si apre, la cassaforte dà la chiave giusta e la Nascita torna.';
       msg.className = 'ok';
-    } catch (e) {
-      var amb = MESSAGGI.cassaforte[e.name] ? 'cassaforte' : (MESSAGGI.prf[e.name] ? 'prf' : (MESSAGGI.fine[e.name] ? 'fine' : (MESSAGGI.nascita && MESSAGGI.nascita[e.name] ? 'nascita' : 'conferma')));
-      mostraMsg(amb, e);
     } finally {
       if (v) v.fill(0);
       if (chiave) chiave.fill(0);
-      bRiapriS.disabled = false;
     }
+  }
+  function mostraErroreRiapertura(e) {
+    var amb = MESSAGGI.cassaforte[e.name] ? 'cassaforte' : (MESSAGGI.prf[e.name] ? 'prf' : (MESSAGGI.fine[e.name] ? 'fine' : (MESSAGGI.nascita && MESSAGGI.nascita[e.name] ? 'nascita' : 'conferma')));
+    mostraMsg(amb, e);
+  }
+
+  // Solo per la prova: dalla copia nel browser.
+  bRiapriS.addEventListener('click', async function () {
+    var stato, f;
+    try {
+      stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'nata') { scrivi('Nessuna scatola nata.'); return; }
+      f = await leggiFileScatola(stato.scatola);
+    } catch (e) { mostraFineErrore(e); return; }
+    bRiapriS.disabled = true;
+    msg.textContent = 'Conferma con la passkey per riaprire la scatola…'; msg.className = 'attesa';
+    try { await riapriDa(f, 'dalla memoria del browser'); }
+    catch (e) { mostraErroreRiapertura(e); }
+    finally { bRiapriS.disabled = false; }
+  });
+
+  // Solo per la prova: dal PDF nella cartella, non dalla copia del browser (decisa l'8/12, ripresa).
+  async function leggiDallaCartella(h, nome) {
+    var c = await apriCassetto(h, nome, false);
+    var fh;
+    try { fh = await c.cassetto.getFileHandle('Tessel-scatola-' + codiceScatola(nome) + ' - non modificare.pdf'); }
+    catch (e) { if (e.name === 'NotFoundError' || e.name === 'TypeMismatchError') throw errore('FileNonTrovato', 'PDF della scatola non trovato nel cassetto'); throw e; }
+    return byteDi(fh);
+  }
+  async function riapriDallaCartella(h) {
+    var stato = await leggi(CHIAVE);
+    if (!stato || stato.segno !== 'nata' || scatolaVecchia(stato)) { scrivi('Nessuna scatola nata da riaprire.'); return; }
+    var p = await h.queryPermission({ mode: 'read' });
+    if (p !== 'granted') { p = await h.requestPermission({ mode: 'read' }); scrivi('Permesso di lettura della cartella chiesto con un tocco: ' + p + '.'); }
+    if (p !== 'granted') throw errore('NotAllowedError', 'permesso ' + p);
+    var letto = forseAlterato(await leggiDallaCartella(h, stato.nome));
+    scrivi('Letto dalla cartella il PDF della scatola: ' + letto.length + ' byte' + (stessaScatola(letto, stato.scatola) ? ', uguale alla copia del browser.' : ', DIVERSO dalla copia del browser.'));
+    var f = await leggiFileScatola(letto);
+    msg.textContent = 'Conferma con la passkey per riaprire la scatola dal file…'; msg.className = 'attesa';
+    await riapriDa(f, 'dal file nella cartella');
+  }
+  bRiapriF.addEventListener('click', async function () {
+    bRiapriF.disabled = true;
+    bIndica.style.display = 'none';
+    try {
+      var h = await leggi(CARTELLA);
+      if (!h) throw errore('CartellaPersa', 'nessun riferimento alla cartella in memoria');
+      await riapriDallaCartella(h);
+    } catch (e) {
+      if (e.name === 'FileNonTrovato' || e.name === 'CartellaPersa' || e.name === 'NotFoundError') bIndica.style.display = '';
+      mostraErroreRiapertura(e);
+    } finally { bRiapriF.disabled = false; }
+  });
+  // Il file non si trova: l'Utente indica la cartella che lo contiene (quella scelta, «Tessel» o il cassetto).
+  bIndica.addEventListener('click', async function () {
+    var scelta;
+    try { scelta = await window.showDirectoryPicker({ mode: 'readwrite' }); }
+    catch (e) { if (e && e.name === 'AbortError') { scrivi('Scelta della cartella annullata.'); return; } mostraErroreRiapertura(e); return; }
+    try {
+      var stato = await leggi(CHIAVE);
+      if (!stato || stato.segno !== 'nata') return;
+      // Si riconosce dove l'Utente è entrato: la cartella scelta, «Tessel» o il cassetto della scatola.
+      var radice = scelta;
+      if (scelta.name === nomeCassetto(stato.nome)) throw errore('FileNonTrovato', 'scelto il cassetto: scegli la cartella che contiene «' + CARTELLA_TESSEL + '»');
+      if (scelta.name === CARTELLA_TESSEL) throw errore('FileNonTrovato', 'scelta «' + CARTELLA_TESSEL + '»: scegli la cartella che la contiene');
+      await leggiDallaCartella(radice, stato.nome);   // FileNonTrovato se lì non c'è
+      await scriviMem(CARTELLA, radice);
+      stato.cartella = radice.name;
+      await scriviERileggi(CHIAVE, stato);
+      scrivi('Cartella indicata di nuovo: «' + radice.name + '»; riferimento scritto e riletto.');
+      bIndica.style.display = 'none';
+      await riapriDallaCartella(radice);
+    } catch (e) { mostraErroreRiapertura(e); }
+  });
+
+  bScaricaPdf.addEventListener('click', async function () {
+    var stato = await leggi(CHIAVE);
+    if (!stato || stato.segno !== 'nata' || scatolaVecchia(stato)) return;
+    scaricaFile(fileScatola(stato));
+    scrivi('Scaricamento della copia del PDF della scatola «' + nomeFileScatola(stato) + '» avviato (per provarlo con i lettori di PDF).');
   });
 
   // ---------- Solo per la prova: riaprire la cassaforte con la passkey ----------
@@ -2475,9 +2868,10 @@
       var vecchio = await leggi(CHIAVE);
       if (vecchio && vecchio.segno === 'in nascita') await segnalaGestore(vecchio);
       if (vecchio && vecchio.segno === 'nata') {
-        var fv = null;
-        try { fv = leggiFileScatola(vecchio.scatola); } catch (x) {}
-        await segnalaGestore({ credenziale: fv ? fv.passkey : null, utente: vecchio.utente, nome: vecchio.nome });
+        var pk = null;
+        if (scatolaVecchia(vecchio)) pk = passkeyVecchia(vecchio.scatola);
+        else { try { pk = (await leggiFileScatola(vecchio.scatola)).passkey; } catch (x) {} }
+        await segnalaGestore({ credenziale: pk, utente: vecchio.utente, nome: vecchio.nome });
       }
       await svuotaMem();
       togliSessione();
