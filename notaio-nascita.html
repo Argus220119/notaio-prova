@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine con il file della scatola come PDF protetto. Versione 12.4.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine con il file della scatola come PDF protetto. Versione 12.4.1.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -434,6 +434,7 @@
       GuscioDoppio: ['fine-guscio-doppio', 'Nel guscio di questa scatola ci sono due file della scatola (per esempio una copia). In un guscio sta una scatola sola: lasciane uno solo, quello con il nome com\'era, e riprova.'],
       GuscioAltraScatola: ['fine-guscio-altra', 'Nel guscio di questa scatola c\'è il file di un\'altra scatola. Il notaio non lo tocca. Rimetti nel guscio il file giusto, oppure sposta l\'altro nel suo guscio.'],
       FileNonTrovato: ['fine-file-non-trovato', 'Il notaio non trova il file della scatola dove l\'ha visto l\'ultima volta: forse è stato spostato, o è stata spostata o rinominata la cartella che lo contiene. Premi «Indicami il file della scatola» e scegli il file, dovunque sia e con qualunque nome.'],
+      NonFileScatola: ['fine-non-file-scatola', 'Questo non è il file della scatola, oppure è stato modificato. Scegli il PDF della scatola.'],
       AltraScatolaIndicata: ['fine-altra-scatola-indicata', 'Questo è il file di un\'altra scatola, non di questa. Scegli il file di questa scatola.'],
       VersionePrecedente: ['scatola-versione-precedente', 'Questa è una scatola di prova di una versione precedente del notaio, con il file della scatola di prima: questa versione non la legge. Premi «Svuota la memoria».'],
       AbortError: ['fine-salva-incerto', 'Se il file non si è salvato, riprova con «Salva» o usa «Scarica». Se l\'hai salvato, ricaricalo qui sotto.'],
@@ -2918,7 +2919,7 @@
   var indicaIn = document.getElementById('indicaFileIn');
   async function riconosciIndicato(b, stato) {
     try { await leggiFileScatola(b); }
-    catch (e) { throw errore('ScatolaIlleggibile', e.message); }
+    catch (e) { throw errore('NonFileScatola', e.message); }
     if (codiceUnicoDa(b) !== codiceUnicoDa(stato.scatola)) throw errore('AltraScatolaIndicata', 'codice unico diverso');
   }
   bIndica.addEventListener('click', async function () {
