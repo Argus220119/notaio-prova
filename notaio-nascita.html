@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine con il file della scatola come PDF protetto. Versione 12.2.1.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine con il file della scatola come PDF protetto. Versione 12.2.2.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -113,6 +113,7 @@
     <button id="indicaCartella" class="secondario" data-testid="indica-cartella" style="display:none">Indica di nuovo la cartella</button>
     <button id="scaricaPdf" class="secondario" data-testid="scarica-pdf" disabled>Scarica il PDF</button>
     <button id="diagnosiAvvisi" class="secondario" data-testid="diagnosi-avvisi" disabled>Diagnosi degli avvisi</button>
+    <button id="riscriviAvvisi" class="secondario" data-testid="riscrivi-avvisi" disabled>Riscrivi gli avvisi</button>
     <p><label><input type="checkbox" id="senzaFrase" data-testid="senza-frase"> Senza frase: la lingua la rende facoltativa e l'Utente non la mette (passo 8)</label></p>
     <p><label><input type="checkbox" id="altera" data-testid="altera"> Altera un byte della Nascita (solo per «verifica di nuovo»)</label></p>
     <p style="margin-bottom:0">Alla lettura del foglio (passo 9):</p>
@@ -518,6 +519,7 @@
     bRiapriF.disabled = true;
     bScaricaPdf.disabled = true;
     document.getElementById('diagnosiAvvisi').disabled = true;
+    document.getElementById('riscriviAvvisi').disabled = true;
     bIndica.style.display = 'none';
     bCrea.disabled = false;
     bAvanti.disabled = true;
@@ -2692,6 +2694,7 @@
     bRiapriF.disabled = nata.memoria !== 'cartella';
     bScaricaPdf.disabled = false;
     bDiagnosi.disabled = nata.memoria !== 'cartella';
+    document.getElementById('riscriviAvvisi').disabled = nata.memoria !== 'cartella';
     mostra('La scatola è nata.', 'ok');
   }
   function testoSicuro(t) { return String(t || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -2714,6 +2717,7 @@
     bRiapriF.disabled = stato.memoria !== 'cartella';
     bScaricaPdf.disabled = !f;
     document.getElementById('diagnosiAvvisi').disabled = stato.memoria !== 'cartella';
+    document.getElementById('riscriviAvvisi').disabled = stato.memoria !== 'cartella';
     scrivi('Scatola nata: «' + stato.nome + '», memoria ' + (stato.memoria === 'cartella' ? 'nella cartella «' + stato.cartella + '» › «' + CARTELLA_TESSEL + '» › «' + nomeCassetto(stato.nome) + '»' : 'salvata a mano') +
       (f ? '; PDF della scatola in memoria (' + stato.scatola.length + ' byte), versione ' + f.versione + ', passkey ' + f.passkey + '.' : '; il PDF della scatola in memoria NON si legge.'));
     mostra('Scatola nata: «' + stato.nome + '». (Il notaio vero aprirebbe qui la scatola; per la prova: «Scatola nata: riapri con la passkey» o «riapri dal file».)', f ? 'ok' : 'no');
@@ -2844,11 +2848,39 @@
           scrivi('Diagnosi ' + prove[i][0] + ': ERRORE ' + x.name + ' al passo «' + x.passo + '» (' + x.message + '); nella cartella: ' + dim + (typeof dim === 'number' ? ' byte' : '') + '.');
         }
       }
-      try { await c.cassetto.removeEntry('Tessel-diagnosi-LEGGIMI', { recursive: true }); scrivi('Diagnosi: cassetto di diagnosi tolto.'); }
+      try {
+        for (var j = 0; j < prove.length; j++) { try { await d.removeEntry(prove[j][1]); } catch (y) { scrivi('Diagnosi: file «' + prove[j][1] + '» non tolto (' + y.name + ').'); } }
+        await c.cassetto.removeEntry('Tessel-diagnosi-LEGGIMI');
+        scrivi('Diagnosi: cassetto di diagnosi tolto (file uno per uno, poi la cartella).');
+      }
       catch (x) { scrivi('Diagnosi: il cassetto «Tessel-diagnosi-LEGGIMI» non si è potuto togliere (' + x.name + '): toglilo a mano.'); }
       mostra('Diagnosi finita: mandami il registro.', 'ok');
     } catch (e) { mostraErroreRiapertura(e); }
     finally { bDiagnosi.disabled = false; }
+  });
+
+  // Solo per la prova (12.2.2): riscrive i due avvisi veri, con la stessa funzione della Fine, a scatola già nata.
+  var bRiscrivi = document.getElementById('riscriviAvvisi');
+  bRiscrivi.addEventListener('click', async function () {
+    bRiscrivi.disabled = true;
+    try {
+      var stato = await leggi(CHIAVE), h = await leggi(CARTELLA);
+      if (!stato || stato.segno !== 'nata' || !h) { scrivi('Nessuna scatola nata con la cartella.'); return; }
+      var p = await h.queryPermission({ mode: 'readwrite' });
+      scrivi('Permesso della cartella: ' + p + '.');
+      if (p !== 'granted') { p = await h.requestPermission({ mode: 'readwrite' }); scrivi('Permesso chiesto con un tocco: ' + p + '.'); }
+      if (p !== 'granted') throw errore('NotAllowedError', 'permesso ' + p);
+      var c = await apriCassetto(h, stato.nome, false);
+      for (var k = 0; k < 2; k++) {
+        var dir = k ? c.cassetto : c.tessel, nome = k ? AVVISO2_NOME : AVVISO1_NOME;
+        try { scrivi((k ? 'Secondo' : 'Primo') + ' avviso prima della riscrittura: ' + (await (await dir.getFileHandle(nome)).getFile()).size + ' byte.'); }
+        catch (y) { scrivi((k ? 'Secondo' : 'Primo') + ' avviso prima della riscrittura: nessun file (' + y.name + ').'); }
+      }
+      await scriviAvviso(c.tessel, AVVISO1_NOME, avviso1(), 'Primo avviso', CARTELLA_TESSEL);
+      await scriviAvviso(c.cassetto, AVVISO2_NOME, avviso2(), 'Secondo avviso', nomeCassetto(stato.nome));
+      mostra('Riscrittura degli avvisi finita: mandami il registro.', 'ok');
+    } catch (e) { mostraErroreRiapertura(e); }
+    finally { bRiscrivi.disabled = false; }
   });
 
   bScaricaPdf.addEventListener('click', async function () {
