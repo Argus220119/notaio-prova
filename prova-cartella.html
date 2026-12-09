@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prova della cartella vera nel riquadro</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:12px;line-height:1.4}
+button{display:block;margin:6px 0;padding:8px 12px;font-size:15px}
+#ruolo{font-weight:bold}
+pre{white-space:pre-wrap;background:#f3f3f3;padding:8px;font-size:13px}
+.nascosto{display:none}
+</style></head>
+<body>
+<p>Prova della cartella vera nel riquadro · versione 1 · <span id="ruolo"></span></p>
+
+<div id="perFinestra" class="nascosto">
+  <button id="scegli">A. Scegli la cartella di prova</button>
+</div>
+
+<div id="perRiquadro" class="nascosto">
+  <button id="apriFinestra">1. Apri la finestra del notaio</button>
+  <button id="usaRicevuto">2. Usa la cartella ricevuta</button>
+  <button id="permesso">3. Chiedi il permesso sulla cartella ricevuta</button>
+  <button id="salvaRicevuto">4. Conserva la cartella ricevuta</button>
+  <button id="usaConservato">5. Usa la cartella conservata (dopo aver ricaricato la pagina)</button>
+  <button id="chiediAccesso">6. Chiedi accesso alla memoria del dominio</button>
+  <button id="usaDominio">7. Usa la cartella conservata dalla finestra</button>
+  <button id="scrivano">8. Fai scrivere alla finestra</button>
+</div>
+
+<button id="copia">Copia il registro</button>
+<pre id="esito"></pre>
+
+<script>
+const inRiquadro = window.top !== window;
+const finestra = !inRiquadro && new URLSearchParams(location.search).has('finestra');
+const banco = new URLSearchParams(location.search).has('banco'); // solo per il computer di Claude: cartella privata del sito al posto del selettore
+document.getElementById('ruolo').textContent = inRiquadro ? 'riquadro dentro ' + (document.referrer || '(sito sconosciuto)') : finestra ? 'finestra del notaio' : 'pagina intera (apri la pagina della lingua, non questa)';
+document.getElementById(finestra ? 'perFinestra' : 'perRiquadro').classList.remove('nascosto');
+
+const reg = document.getElementById('esito');
+const esito = (k, v) => {
+  window.__esiti = window.__esiti || {}; window.__esiti[k] = v;
+  reg.textContent += new Date().toLocaleTimeString() + ' ' + k + ': ' + JSON.stringify(v) + '\n';
+};
+const err = e => ({ ok: false, nome: e && e.name, msg: e && e.message });
+const tempo = (p, nome, ms = 5000) => Promise.race([p, new Promise((_, ko) => setTimeout(() => ko({ name: 'Bloccato', message: nome + ': nessuna risposta in ' + ms / 1000 + ' s' }), ms))]);
+esito('avvio', { ruolo: document.getElementById('ruolo').textContent, browser: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '') });
+
+function db(f) { return new Promise((ok, ko) => { const r = f.open('tessel-prova-cartella', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); }
+async function metti(f, k, v) { const d = await db(f); return new Promise((ok, ko) => { const t = d.transaction('h', 'readwrite'); t.objectStore('h').put(v, k); t.oncomplete = ok; t.onerror = () => ko(t.error); }); }
+async function prendi(f, k) { const d = await db(f); return new Promise((ok, ko) => { const r = d.transaction('h').objectStore('h').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }); }
+
+async function stato(h) {
+  try { return await tempo(h.queryPermission({ mode: 'readwrite' }), 'queryPermission'); } catch (e) { return 'errore: ' + (e.name || '') + ' ' + (e.message || ''); }
+}
+async function provaCartella(h) {
+  const passi = ['permesso: ' + await stato(h)];
+  try {
+    const fh = await tempo(h.getFileHandle('dalla-finestra.txt'), 'apri il file');
+    passi.push('letto: ' + await tempo(fh.getFile().then(f => f.text()), 'leggi il file'));
+    const nuovo = await tempo(h.getFileHandle('dal-riquadro.txt', { create: true }), 'crea il file');
+    const w = await tempo(nuovo.createWritable(), 'apri in scrittura');
+    await tempo(w.write('scritto dal riquadro alle ' + new Date().toLocaleTimeString()), 'scrivi'); await tempo(w.close(), 'chiudi');
+    passi.push('scritto dal-riquadro.txt');
+    return { ok: true, passi };
+  } catch (e) { return { ok: false, passi, nome: e.name, msg: e.message }; }
+}
+
+// ---------- Finestra del notaio (pagina intera, dominio dell'Autore) ----------
+let cartellaFinestra = null;
+if (finestra) {
+  document.getElementById('scegli').onclick = async () => {
+    try {
+      let h;
+      if (banco) { const root = await navigator.storage.getDirectory(); h = await root.getDirectoryHandle('Tessel-prove', { create: true }); }
+      else h = await window.showDirectoryPicker({ id: 'tessel-prova-cartella', mode: 'readwrite' });
+      cartellaFinestra = h;
+      const fh = await h.getFileHandle('dalla-finestra.txt', { create: true });
+      const w = await fh.createWritable(); await w.write('scritto dalla finestra alle ' + new Date().toLocaleTimeString()); await w.close();
+      await metti(indexedDB, 'cartella', h);
+      let inviato;
+      if (!window.opener) inviato = { ok: false, nota: 'nessun riquadro che mi ha aperto' };
+      else { try { window.opener.postMessage({ tipo: 'cartella', h }, '*'); inviato = { ok: true }; } catch (e) { inviato = err(e); } }
+      esito('A. cartella scelta', { ok: true, nome: h.name, scritto: 'dalla-finestra.txt', conservata: true, inviataAlRiquadro: inviato });
+    } catch (e) { esito('A. cartella scelta', err(e)); }
+  };
+  window.addEventListener('message', async e => {
+    if (!e.data || e.data.tipo !== 'scrivi') return;
+    try {
+      if (!cartellaFinestra) throw { name: 'Manca', message: 'la finestra non ha ancora una cartella' };
+      const nf = await tempo(cartellaFinestra.getFileHandle(e.data.nome, { create: true }), 'crea');
+      const w = await tempo(nf.createWritable(), 'apri in scrittura'); await w.write(e.data.byte); await w.close();
+      esito('scrivano', { ok: true, nome: e.data.nome, byte: e.data.byte.byteLength });
+      e.source.postMessage({ tipo: 'scritto', ok: true, nome: e.data.nome }, '*');
+    } catch (x) { esito('scrivano', err(x)); e.source.postMessage({ tipo: 'scritto', ...err(x) }, '*'); }
+  });
+}
+
+// ---------- Riquadro dentro la lingua ----------
+let ricevuto = null, aperta = null, accesso = null;
+window.addEventListener('message', e => {
+  if (!e.data) return;
+  if (e.data.tipo === 'cartella') { ricevuto = e.data.h; esito('riquadro: cartella ricevuta', { ok: true, tipo: ricevuto && ricevuto.kind, nome: ricevuto && ricevuto.name }); }
+  if (e.data.tipo === 'scritto') esito('8. finestra scrivano', e.data);
+});
+window.addEventListener('messageerror', () => esito('riquadro: cartella ricevuta', { ok: false, nota: 'messageerror: il riferimento non si è potuto ricostruire' }));
+
+document.getElementById('apriFinestra').onclick = () => {
+  aperta = window.open(location.href.split('?')[0] + '?finestra=1' + (banco ? '&banco=1' : ''), 'notaio-prova-cartella');
+  esito('1. finestra aperta', { ok: !!aperta });
+};
+document.getElementById('usaRicevuto').onclick = async () => {
+  if (!ricevuto) return esito('2. usa la ricevuta', { ok: false, nota: 'niente ricevuto' });
+  esito('2. usa la ricevuta', await provaCartella(ricevuto));
+};
+document.getElementById('permesso').onclick = async () => {
+  if (!ricevuto) return esito('3. permesso', { ok: false, nota: 'niente ricevuto' });
+  try { const r = await tempo(ricevuto.requestPermission({ mode: 'readwrite' }), 'requestPermission', 30000);
+    esito('3. permesso', { ok: true, risposta: r, poi: await provaCartella(ricevuto) }); }
+  catch (e) { esito('3. permesso', err(e)); }
+};
+document.getElementById('salvaRicevuto').onclick = async () => {
+  if (!ricevuto) return esito('4. conserva', { ok: false, nota: 'niente ricevuto' });
+  try { await metti(indexedDB, 'cartella', ricevuto); esito('4. conserva', { ok: true }); } catch (e) { esito('4. conserva', err(e)); }
+};
+document.getElementById('usaConservato').onclick = async () => {
+  try { const h = await prendi(indexedDB, 'cartella'); if (!h) return esito('5. usa la conservata', { ok: false, nota: 'niente in memoria' });
+    esito('5. usa la conservata', await provaCartella(h)); } catch (e) { esito('5. usa la conservata', err(e)); }
+};
+document.getElementById('chiediAccesso').onclick = async () => {
+  try { const prima = await document.hasStorageAccess();
+    accesso = await tempo(document.requestStorageAccess({ indexedDB: true }), 'requestStorageAccess', 30000);
+    esito('6. accesso alla memoria del dominio', { ok: true, prima, haIndexedDB: !!(accesso && accesso.indexedDB) }); }
+  catch (e) { esito('6. accesso alla memoria del dominio', err(e)); }
+};
+document.getElementById('usaDominio').onclick = async () => {
+  try { if (!accesso) return esito('7. usa la conservata dalla finestra', { ok: false, nota: 'prima il pulsante 6' });
+    const h = await prendi(accesso.indexedDB, 'cartella'); if (!h) return esito('7. usa la conservata dalla finestra', { ok: false, nota: 'niente nella memoria del dominio' });
+    esito('7. usa la conservata dalla finestra', await provaCartella(h)); } catch (e) { esito('7. usa la conservata dalla finestra', err(e)); }
+};
+document.getElementById('scrivano').onclick = () => {
+  if (!aperta || aperta.closed) return esito('8. finestra scrivano', { ok: false, nota: 'finestra chiusa: riaprila con 1 e scegli la cartella' });
+  aperta.postMessage({ tipo: 'scrivi', nome: 'voce-dal-riquadro.txt', byte: new TextEncoder().encode('una voce mandata dal riquadro') }, '*');
+};
+
+document.getElementById('copia').onclick = async () => {
+  try { await navigator.clipboard.writeText(reg.textContent); esito('registro', { copiato: true }); }
+  catch (e) { const r = document.createRange(); r.selectNodeContents(reg); getSelection().removeAllRanges(); getSelection().addRange(r);
+    esito('registro', { copiato: false, nota: 'selezionato: premi Ctrl+C' }); }
+};
+</script>
+</body></html>
