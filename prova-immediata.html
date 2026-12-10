@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tessel · prova della richiesta immediata</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 1.5em auto; padding: 0 1em; line-height: 1.45; }
+  h1 { font-size: 1.3em; margin-bottom: 0.1em; }
+  .versione { color: #666; font-size: 0.9em; margin-top: 0; }
+  button { display: block; width: 100%; font-size: 1.05em; padding: 0.8em; margin: 0.6em 0; border-radius: 8px; border: 1px solid #888; background: #f4f4f4; }
+  button:disabled { opacity: 0.45; }
+  #stato { font-weight: bold; margin: 1em 0; }
+  pre { background: #f6f6f6; padding: 0.8em; white-space: pre-wrap; word-break: break-all; font-size: 0.85em; }
+</style>
+</head>
+<body>
+<h1>Prova della richiesta immediata</h1>
+<p class="versione">versione 1 · 10/12 notte · non crea scatole e non tocca i file</p>
+<p>Ogni pulsante è un'azione. Dopo ogni azione: «Copia il registro» e mandalo.</p>
+
+<button id="entra" data-testid="entra">1 · Entra: chiedi al gestore se c'è una scatola</button>
+<button id="escludi" data-testid="escludi" disabled>2 · Crea, con la scatola trovata nell'elenco da escludere</button>
+<button id="togli" data-testid="togli" disabled>Togli la passkey di prova (solo se la 2 ne ha creata una)</button>
+<button id="copia" data-testid="copia">Copia il registro</button>
+
+<div id="stato" data-testid="stato">Pronta.</div>
+<pre id="registro" data-testid="registro"></pre>
+
+<script>
+'use strict';
+const reg = document.getElementById('registro');
+const statoEl = document.getElementById('stato');
+const t0 = performance.now();
+function scrivi(riga) {
+  const s = ((performance.now() - t0) / 1000).toFixed(2).padStart(7);
+  reg.textContent += s + ' s  ' + riga + '\n';
+}
+function stato(t) { statoEl.textContent = t; scrivi('STATO: ' + t); }
+const b64url = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const daB64url = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
+let trovata = null;   // id della passkey trovata con la richiesta immediata
+let creata = null;    // id della passkey di prova, se la prova 2 ne crea una
+
+scrivi('Pagina: ' + location.href);
+scrivi('Browser: ' + navigator.userAgent);
+(async () => {
+  try {
+    const c = await PublicKeyCredential.getClientCapabilities();
+    scrivi('Capacità: richiesta immediata = ' + c.immediateGet + ', PRF = ' + c['extension:prf'] + ', segnali = ' + c.signalUnknownCredential);
+    if (!c.immediateGet) stato('Questo browser non dichiara la richiesta immediata: la prova 1 dirà che cosa succede lo stesso.');
+  } catch (e) { scrivi('Capacità: non disponibili (' + e.name + ')'); }
+})();
+
+document.getElementById('entra').onclick = async () => {
+  stato('Chiedo al gestore…');
+  const t = performance.now();
+  try {
+    const c = await navigator.credentials.get({
+      publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), userVerification: 'required', rpId: location.hostname },
+      uiMode: 'immediate'
+    });
+    const ms = Math.round(performance.now() - t);
+    trovata = b64url(c.rawId);
+    scrivi('ESITO 1: scatola trovata dopo ' + ms + ' ms');
+    scrivi('  passkey: ' + trovata);
+    scrivi('  identificativo utente: ' + (c.response.userHandle ? hex(c.response.userHandle) : 'assente'));
+    stato('Trovata una scatola. Il nome che hai visto nella finestra del gestore era quello giusto?');
+    document.getElementById('escludi').disabled = false;
+  } catch (e) {
+    const ms = Math.round(performance.now() - t);
+    scrivi('ESITO 1: errore dopo ' + ms + ' ms · ' + e.name + ' · ' + e.message);
+    stato('Nessuna scatola restituita (' + e.name + '). Si è aperta una finestra o no?');
+  }
+};
+
+document.getElementById('escludi').onclick = async () => {
+  if (!trovata) return;
+  stato('Provo a far nascere una passkey di prova, escludendo quella trovata…');
+  try {
+    const c = await navigator.credentials.create({ publicKey: {
+      rp: { name: 'Tessel prova' },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'PROVA-immediata da togliere', displayName: 'PROVA-immediata da togliere' },
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+      excludeCredentials: [{ type: 'public-key', id: daB64url(trovata) }]
+    } });
+    creata = b64url(c.rawId);
+    scrivi('ESITO 2: la passkey di prova È NATA (non doveva): ' + creata);
+    stato('È nata una passkey di prova: toglila con «Togli la passkey di prova».');
+    document.getElementById('togli').disabled = false;
+  } catch (e) {
+    scrivi('ESITO 2: ' + e.name + ' · ' + e.message);
+    stato(e.name === 'InvalidStateError' ? 'Rifiutata: il gestore sa che la scatola c\'è già. È l\'esito atteso.' : 'Non nata (' + e.name + '). Che cosa hai visto?');
+  }
+};
+
+document.getElementById('togli').onclick = async () => {
+  if (!creata) return;
+  try {
+    await PublicKeyCredential.signalUnknownCredential({ rpId: location.hostname, credentialId: creata });
+    scrivi('Segnale al gestore mandato: togli ' + creata);
+    stato('Segnale mandato. Controlla nel gestore che «PROVA-immediata» sia sparita.');
+    creata = null;
+    document.getElementById('togli').disabled = true;
+  } catch (e) { scrivi('Segnale non mandato: ' + e.name + ' · ' + e.message); stato('Toglila a mano dal gestore delle password.'); }
+};
+
+document.getElementById('copia').onclick = async () => {
+  try { await navigator.clipboard.writeText(reg.textContent); document.getElementById('copia').textContent = 'Copiato'; }
+  catch (e) { document.getElementById('copia').textContent = 'Non copiato: seleziona il testo a mano'; }
+  setTimeout(() => { document.getElementById('copia').textContent = 'Copia il registro'; }, 2000);
+};
+</script>
+</body>
+</html>
