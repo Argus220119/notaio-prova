@@ -16,10 +16,11 @@
 </head>
 <body>
 <h1>Prova della richiesta immediata</h1>
-<p class="versione">versione 1 · 10/12 notte · non crea scatole e non tocca i file</p>
+<p class="versione">versione 2 · 11/12 · con la ripetizione automatica · non crea scatole e non tocca i file</p>
 <p>Ogni pulsante è un'azione. Dopo ogni azione: «Copia il registro» e mandalo.</p>
 
 <button id="entra" data-testid="entra">1 · Entra: chiedi al gestore se c'è una scatola</button>
+<button id="entra1" data-testid="entra1">1b · Entra senza ripetere (come la versione 1)</button>
 <button id="escludi" data-testid="escludi" disabled>2 · Crea, con la scatola trovata nell'elenco da escludere</button>
 <button id="togli" data-testid="togli" disabled>Togli la passkey di prova (solo se la 2 ne ha creata una)</button>
 <button id="copia" data-testid="copia">Copia il registro</button>
@@ -53,8 +54,8 @@ scrivi('Browser: ' + navigator.userAgent);
   } catch (e) { scrivi('Capacità: non disponibili (' + e.name + ')'); }
 })();
 
-document.getElementById('entra').onclick = async () => {
-  stato('Chiedo al gestore…');
+const SOGLIA = 1000; // ms: sotto questo tempo un «nessuna» non si accetta subito
+async function chiedi(n) {
   const t = performance.now();
   try {
     const c = await navigator.credentials.get({
@@ -63,16 +64,36 @@ document.getElementById('entra').onclick = async () => {
     });
     const ms = Math.round(performance.now() - t);
     trovata = b64url(c.rawId);
-    scrivi('ESITO 1: scatola trovata dopo ' + ms + ' ms');
+    scrivi('ESITO ' + n + ': scatola trovata dopo ' + ms + ' ms');
     scrivi('  passkey: ' + trovata);
     scrivi('  identificativo utente: ' + (c.response.userHandle ? hex(c.response.userHandle) : 'assente'));
-    stato('Trovata una scatola. Il nome che hai visto nella finestra del gestore era quello giusto?');
-    document.getElementById('escludi').disabled = false;
+    return { ok: true, ms };
   } catch (e) {
     const ms = Math.round(performance.now() - t);
-    scrivi('ESITO 1: errore dopo ' + ms + ' ms · ' + e.name + ' · ' + e.message);
-    stato('Nessuna scatola restituita (' + e.name + '). Si è aperta una finestra o no?');
+    scrivi('ESITO ' + n + ': errore dopo ' + ms + ' ms · ' + e.name + ' · ' + e.message);
+    return { ok: false, ms, nome: e.name };
   }
+}
+function tocco() { return navigator.userActivation ? (navigator.userActivation.isActive ? 'valido' : 'scaduto') : 'non leggibile'; }
+function trovataOk() { stato('Trovata una scatola. Il nome che hai visto nella finestra del gestore era quello giusto?'); document.getElementById('escludi').disabled = false; }
+
+document.getElementById('entra').onclick = async () => {
+  stato('Chiedo al gestore…');
+  const r1 = await chiedi('1');
+  if (r1.ok) return trovataOk();
+  if (r1.ms >= SOGLIA) return stato('Errore lento (' + r1.ms + ' ms): di solito è la finestra chiusa senza scegliere. Si è aperta una finestra?');
+  scrivi('  rapido (sotto ' + SOGLIA + ' ms): riprovo una volta da solo · tocco: ' + tocco());
+  const r2 = await chiedi('1, ripetizione');
+  if (r2.ok) return trovataOk();
+  if (r2.ms >= SOGLIA) return stato('Prima rapida, ripetizione lenta (' + r2.ms + ' ms): alla ripetizione si è aperta la finestra? Annotalo.');
+  stato('Due risposte rapide: per il notaio «nessuna scatola». Si è aperta una finestra o no?');
+};
+
+document.getElementById('entra1').onclick = async () => {
+  stato('Chiedo al gestore, senza ripetere…');
+  const r = await chiedi('1b');
+  if (r.ok) return trovataOk();
+  stato('Nessuna scatola restituita (' + r.ms + ' ms). Si è aperta una finestra o no?');
 };
 
 document.getElementById('escludi').onclick = async () => {
