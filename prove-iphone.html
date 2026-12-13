@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prove iPhone</title>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; font-size: 1.05rem; margin: 1rem; max-width: 40rem; }
+  h1 { font-size: 1.3rem; margin: 0 0 .2rem; }
+  .sotto { color: #555; margin: 0 0 1rem; font-size: .95rem; }
+  .prova { border: 1px solid #ccc; border-radius: 8px; padding: .7rem; margin: .7rem 0; }
+  .prova b { display: block; margin-bottom: .3rem; }
+  button { font-size: 1rem; padding: .55rem .9rem; margin: .25rem .25rem .25rem 0; border-radius: 6px; border: 1px solid #335; background: #eef; }
+  #registro { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: .8rem; background: #f6f6f6; padding: .6rem; border-radius: 6px; min-height: 4rem; }
+</style>
+</head>
+<body>
+<h1>Prove iPhone</h1>
+<p class="sotto">Le prove per il flusso dell'icona: spazio, riserva con il lettore, scaricamento, PRF alla creazione. Nessuna scatola vera. Versione 1.</p>
+
+<div class="prova">
+  <b>1. Spazio della memoria</b>
+  <button id="bSpazio" data-testid="spazio">Misura lo spazio</button>
+</div>
+
+<div class="prova">
+  <b>2. Riserva e lettore nello stesso gesto</b>
+  <button id="bDue" data-testid="due">Condividi due file</button>
+  <button id="bUno" data-testid="uno">Condividi solo la riserva</button>
+</div>
+
+<div class="prova">
+  <b>3. Scaricamento semplice</b>
+  <button id="bScarica" data-testid="scarica">Scarica la riserva</button>
+</div>
+
+<div class="prova">
+  <b>4. PRF alla creazione della passkey</b>
+  <button id="bPrf" data-testid="prf">Crea una passkey di prova</button>
+  <button id="bTogli" data-testid="togli" disabled>Togli la passkey di prova</button>
+</div>
+
+<div class="prova">
+  <b>Registro</b>
+  <button id="bCopia" data-testid="copia">Copia il registro</button>
+  <div id="registro" data-testid="registro"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var reg = document.getElementById('registro');
+  function ora() { var d = new Date(); return d.toTimeString().slice(0, 8); }
+  function scrivi(t) { reg.textContent += ora() + '  ' + t + '\n'; }
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  scrivi('Pagina: ' + (standalone ? 'aperta come app (icona)' : 'aperta nel browser') + '. ' + navigator.userAgent);
+
+  // File finti, piccoli e riconoscibili. Stesso nome a ogni prova, per vedere se l'iPhone sostituisce o crea «(1)».
+  var contatore = 0;
+  function pdfFinto() {
+    contatore++;
+    var testo = 'Prova riserva n. ' + contatore + ' delle ' + ora();
+    var flusso = 'BT /F1 12 Tf 20 50 Td (' + testo + ') Tj ET';
+    var corpo = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
+      '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n' +
+      '4 0 obj<</Length ' + flusso.length + '>>stream\n' + flusso + '\nendstream endobj\n' +
+      '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n';
+    return new File([corpo], 'Tessel-prova-riserva.pdf', { type: 'application/pdf' });
+  }
+  function lettoreFinto() {
+    var html = '<!DOCTYPE html><meta charset="utf-8"><title>Lettore di prova</title><p>Lettore di prova, creato alle ' + ora() + '.</p>';
+    return new File([html], 'Tessel-prova-lettore.html', { type: 'text/html' });
+  }
+
+  // 1. Spazio
+  document.getElementById('bSpazio').addEventListener('click', async function () {
+    try {
+      if (!navigator.storage || !navigator.storage.estimate) { scrivi('1. Spazio: il browser non sa dire quanto spazio dà.'); return; }
+      var e = await navigator.storage.estimate();
+      scrivi('1. Spazio: usati ' + Math.round((e.usage || 0) / 1024) + ' KB, disponibili circa ' + Math.round((e.quota || 0) / 1048576) + ' MB.');
+      var p = navigator.storage.persisted ? await navigator.storage.persisted() : 'sconosciuto';
+      scrivi('1. Memoria persistente prima della richiesta: ' + p + '.');
+      if (navigator.storage.persist) {
+        var r = await navigator.storage.persist();
+        scrivi('1. Richiesta di memoria persistente: ' + (r ? 'concessa' : 'non concessa') + '.');
+      } else scrivi('1. Il browser non permette di chiedere la memoria persistente.');
+    } catch (x) { scrivi('1. ERRORE ' + x.name + ': ' + x.message); }
+  });
+
+  // 2. Condivisione: i file si preparano prima del tocco, la condivisione parte subito nel tocco.
+  async function condividi(files, etichetta) {
+    try {
+      if (!navigator.share) { scrivi(etichetta + ': la condivisione non c\'è in questo browser.'); return; }
+      if (navigator.canShare && !navigator.canShare({ files: files })) { scrivi(etichetta + ': il browser dice che non può condividere questi file.'); return; }
+      scrivi(etichetta + ': apro la condivisione con ' + files.map(function (f) { return '«' + f.name + '»'; }).join(' e ') + '.');
+      await navigator.share({ files: files });
+      scrivi(etichetta + ': la condivisione dice «fatto».');
+    } catch (x) { scrivi(etichetta + ': ' + (x.name === 'AbortError' ? 'annullata.' : 'ERRORE ' + x.name + ': ' + x.message)); }
+  }
+  document.getElementById('bDue').addEventListener('click', function () { condividi([pdfFinto(), lettoreFinto()], '2. Due file'); });
+  document.getElementById('bUno').addEventListener('click', function () { condividi([pdfFinto()], '2. Solo la riserva'); });
+
+  // 3. Scaricamento semplice
+  document.getElementById('bScarica').addEventListener('click', function () {
+    try {
+      var f = pdfFinto();
+      var url = URL.createObjectURL(f);
+      var a = document.createElement('a');
+      a.href = url; a.download = f.name; a.style.display = 'none';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      scrivi('3. Scaricamento avviato: «' + f.name + '» (prova n. ' + contatore + ').');
+    } catch (x) { scrivi('3. ERRORE ' + x.name + ': ' + x.message); }
+  });
+
+  // 4. PRF alla creazione
+  var ultima = null;
+  function b64url(buf) { var s = ''; var b = new Uint8Array(buf); for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  document.getElementById('bPrf').addEventListener('click', async function () {
+    try {
+      if (!window.PublicKeyCredential) { scrivi('4. Le passkey non ci sono in questo browser.'); return; }
+      var d = new Date();
+      var nome = 'Tessel prova PRF ' + d.toISOString().slice(0, 10) + ' ' + d.toTimeString().slice(0, 5);
+      var sale = crypto.getRandomValues(new Uint8Array(32));
+      scrivi('4. Chiedo di creare la passkey «' + nome + '» con la richiesta PRF già alla creazione.');
+      var c = await navigator.credentials.create({ publicKey: {
+        rp: { id: location.hostname, name: 'Tessel prove' },
+        user: { id: crypto.getRandomValues(new Uint8Array(16)), name: nome, displayName: nome },
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        extensions: { prf: { eval: { first: sale } } }
+      } });
+      ultima = c.rawId;
+      document.getElementById('bTogli').disabled = false;
+      var est = c.getClientExtensionResults ? c.getClientExtensionResults() : {};
+      var prf = est.prf || null;
+      var abil = prf ? prf.enabled : undefined;
+      var ris = prf && prf.results && prf.results.first ? prf.results.first.byteLength : 0;
+      scrivi('4. Passkey creata. PRF abilitata: ' + (abil === undefined ? 'non detto' : abil) + '. Valore PRF già alla creazione: ' + (ris ? 'SÌ (' + ris + ' byte) — la seconda conferma si potrebbe togliere' : 'NO — serve una seconda conferma') + '.');
+    } catch (x) { scrivi('4. ' + (x.name === 'NotAllowedError' ? 'annullata o non permessa: ' : 'ERRORE ' + x.name + ': ') + x.message); }
+  });
+  document.getElementById('bTogli').addEventListener('click', async function () {
+    try {
+      if (!ultima) return;
+      if (window.PublicKeyCredential && PublicKeyCredential.signalUnknownCredential) {
+        await PublicKeyCredential.signalUnknownCredential({ rpId: location.hostname, credentialId: b64url(ultima) });
+        scrivi('4. Segnale mandato al gestore: «questa passkey è sconosciuta». Controlla nell\'app Password se è sparita.');
+      } else scrivi('4. Il browser non sa mandare il segnale: la passkey di prova va tolta a mano dall\'app Password.');
+    } catch (x) { scrivi('4. ERRORE ' + x.name + ': ' + x.message); }
+  });
+
+  document.getElementById('bCopia').addEventListener('click', async function () {
+    try { await navigator.clipboard.writeText(reg.textContent); scrivi('Registro copiato.'); }
+    catch (x) { scrivi('Copia non riuscita (' + x.name + '): tieni premuto sul registro e seleziona il testo.'); }
+  });
+})();
+</script>
+</body>
+</html>
