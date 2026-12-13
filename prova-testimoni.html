@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prova testimoni</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; font-size: 1.05rem; margin: 1rem; max-width: 42rem; }
+  h1 { font-size: 1.3rem; margin: 0 0 .2rem; }
+  .sotto { color: #555; margin: 0 0 1rem; font-size: .95rem; }
+  button { font-size: 1rem; padding: .55rem .9rem; margin: .25rem .25rem .25rem 0; border-radius: 6px; border: 1px solid #335; background: #eef; }
+  #registro { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: .8rem; background: #f6f6f6; padding: .6rem; border-radius: 6px; min-height: 4rem; margin-top: .6rem; }
+</style>
+</head>
+<body>
+<h1>Prova testimoni</h1>
+<p class="sotto">Una pagina può chiedere a GitHub e a Software Heritage l'impronta di un file, per confrontarla? Prende il notaio da questo sito, ne calcola l'impronta e la chiede ai due testimoni. Versione 1.</p>
+<button id="bVai" data-testid="vai">Fai la prova</button>
+<button id="bCopia" data-testid="copia">Copia il registro</button>
+<div id="registro" data-testid="registro"></div>
+<script>
+(function () {
+  'use strict';
+  var reg = document.getElementById('registro');
+  function scrivi(t) { reg.textContent += new Date().toTimeString().slice(0, 8) + '  ' + t + '\n'; }
+  function esa(buf) { return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
+  async function sha256(buf) { return esa(await crypto.subtle.digest('SHA-256', buf)); }
+  async function sha1git(buf) { // l'impronta che usano Git e Software Heritage: SHA-1 di «blob <lunghezza>\0» + contenuto
+    var testa = new TextEncoder().encode('blob ' + buf.byteLength + '\0');
+    var tutto = new Uint8Array(testa.length + buf.byteLength); tutto.set(testa, 0); tutto.set(new Uint8Array(buf), testa.length);
+    return esa(await crypto.subtle.digest('SHA-1', tutto));
+  }
+  async function chiedi(nome, url) {
+    try {
+      var r = await fetch(url, { mode: 'cors', cache: 'no-store' });
+      var testo = await r.text();
+      scrivi(nome + ': risposta ' + r.status + ' (il browser l\'ha lasciata leggere: il servizio accetta le pagine web).');
+      return { stato: r.status, testo: testo };
+    } catch (e) {
+      scrivi(nome + ': NESSUNA risposta leggibile (' + e.name + ': ' + e.message + '). Probabilmente il servizio non accetta le chiamate dalle pagine web, oppure la rete è chiusa.');
+      return null;
+    }
+  }
+  document.getElementById('bVai').addEventListener('click', async function () {
+    document.getElementById('bVai').disabled = true;
+    try {
+      scrivi('Pagina: ' + location.href);
+      var r = await fetch('notaio-nascita.html', { cache: 'no-store' });
+      var buf = await r.arrayBuffer();
+      var h256 = await sha256(buf), hgit = await sha1git(buf);
+      scrivi('Notaio preso da questo sito: ' + buf.byteLength + ' byte. Impronta SHA-256 ' + h256.slice(0, 16) + '…, impronta Git ' + hgit.slice(0, 16) + '…');
+
+      // Testimone 1: GitHub, l'impronta Git del file nel repository.
+      var g = await chiedi('GitHub', 'https://api.github.com/repos/Argus220119/notaio-prova/contents/notaio-nascita.html');
+      if (g && g.stato === 200) {
+        try { var j = JSON.parse(g.testo); scrivi('GitHub: impronta Git ' + String(j.sha).slice(0, 16) + '… → ' + (j.sha === hgit ? 'COMBACIA' : 'DIVERSA')); }
+        catch (e) { scrivi('GitHub: risposta non leggibile come dati.'); }
+      }
+
+      // Testimone 2: Software Heritage. Prima il saluto, poi la ricerca del contenuto per impronta.
+      var p = await chiedi('Software Heritage, saluto', 'https://archive.softwareheritage.org/api/1/ping/');
+      if (p) scrivi('Software Heritage, saluto: ' + p.testo.slice(0, 60));
+      var c = await chiedi('Software Heritage, ricerca per impronta', 'https://archive.softwareheritage.org/api/1/content/sha256:' + h256 + '/');
+      if (c) {
+        if (c.stato === 200) scrivi('Software Heritage: questo file è ARCHIVIATO (stessa impronta).');
+        else if (c.stato === 404) scrivi('Software Heritage: questo file non è (ancora) archiviato. Il servizio però risponde: il controllo si può fare, dopo aver chiesto l\'archiviazione del repository.');
+        else if (c.stato === 429) scrivi('Software Heritage: troppe richieste, limite raggiunto. Riprova più tardi.');
+        else scrivi('Software Heritage: risposta ' + c.stato + ': ' + c.testo.slice(0, 120));
+      }
+      scrivi('Fine della prova.');
+    } catch (e) { scrivi('ERRORE ' + e.name + ': ' + e.message); }
+    document.getElementById('bVai').disabled = false;
+  });
+  document.getElementById('bCopia').addEventListener('click', async function () {
+    try { await navigator.clipboard.writeText(reg.textContent); scrivi('Registro copiato.'); }
+    catch (x) { scrivi('Copia non riuscita: tieni premuto sul registro e seleziona il testo.'); }
+  });
+})();
+</script>
+</body>
+</html>
