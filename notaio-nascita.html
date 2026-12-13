@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine con il file della scatola come PDF protetto. Versione 12.4.1.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine con il file della scatola come PDF protetto; l'ingresso da un file della scatola su una memoria vuota (prova). Versione 12.5.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -113,6 +113,8 @@
     <button id="indicaCartella" class="secondario" data-testid="indica-file" disabled>Indicami il file della scatola</button>
     <button id="indicaGuscio" class="secondario" data-testid="indica-guscio" style="display:none">Indicami la cartella dove sta il file</button>
     <input type="file" id="indicaFileIn" data-testid="indica-file-in" style="display:none">
+    <button id="entraFile" class="secondario" data-testid="entra-file" disabled>Entra da un file della scatola (memoria vuota)</button>
+    <input type="file" id="entraFileIn" data-testid="entra-file-in" style="display:none">
     <button id="scaricaPdf" class="secondario" data-testid="scarica-pdf" disabled>Scarica il PDF</button>
     <button id="diagnosiAvvisi" class="secondario" data-testid="diagnosi-avvisi" disabled>Diagnosi degli avvisi</button>
     <button id="riscriviAvvisi" class="secondario" data-testid="riscrivi-avvisi" disabled>Riscrivi gli avvisi</button>
@@ -535,6 +537,7 @@
     document.getElementById('riscriviAvvisi').disabled = true;
     bIndica.disabled = true;
     bIndicaGuscio.style.display = 'none';
+    document.getElementById('entraFile').disabled = false;
     bCrea.disabled = false;
     bAvanti.disabled = true;
   }
@@ -738,6 +741,7 @@
 
   // ---------- Crea la scatola ----------
   bCrea.addEventListener('click', async function () {
+    document.getElementById('entraFile').disabled = true;
     bCrea.disabled = true;
     mostra('Scegli la cartella dove vivrà la memoria della scatola.', 'corso');
     var cartella;
@@ -1045,6 +1049,7 @@
     var v = est.prf && est.prf.results && est.prf.results.first;
     return {
       valore: v ? new Uint8Array(v) : null,
+      utente: a.response.userHandle ? b64url(a.response.userHandle) : null,
       busta: {
         clientData: b64url(a.response.clientDataJSON),
         authData: b64url(a.response.authenticatorData),
@@ -2731,6 +2736,7 @@
 
   // Alla riapertura: una scatola nata si riconosce e non si tenta una ripresa.
   async function mostraNata(stato) {
+    document.getElementById('entraFile').disabled = true;
     fineNascosta();
     bCrea.disabled = true;
     bAvanti.disabled = true;
@@ -2759,7 +2765,8 @@
   async function riapriDa(f, fonte) {
     var v = null, chiave = null;
     try {
-      v = await chiediPrf({ dominio: location.hostname, credenziale: f.passkey });
+      var risp = await chiediPasskey({ dominio: location.hostname, credenziale: f.passkey }, null, true);
+      v = risp.valore;
       if (!v) throw errore('PrfAssente', 'nessun valore');
       chiave = await apriCassaforte(v, f.cassaforte, f.passkey);
       var dentro = await apriContenuto(f, chiave);
@@ -2770,6 +2777,7 @@
       scrivi('PROVA: scatola riaperta ' + fonte + ': PDF letto con la password ricavata, passkey, cassaforte, contenuto aperto, Nascita verificata (firma, dominio), coppia di cifratura uguale a quella della Nascita.');
       msg.textContent = 'Scatola riaperta ' + fonte + ' con la passkey: il PDF si apre, la cassaforte dà la chiave giusta e la Nascita torna.';
       msg.className = 'ok';
+      return { utente: risp.utente };
     } finally {
       if (v) v.fill(0);
       if (chiave) chiave.fill(0);
@@ -3218,6 +3226,56 @@
     }
     bCopia.textContent = 'Copiato ✓';
     setTimeout(function () { bCopia.textContent = 'Copia il registro'; }, 2000);
+  });
+
+  // ---- Versione 12.5, solo per la prova: l'ingresso da un file della scatola su una memoria vuota ----
+  // Il caso: la madre è morta (icona tolta, dati del sito cancellati, dispositivo nuovo) e resta la riserva, il PDF.
+  // L'Utente lo indica; il notaio lo legge nella sua forma, chiede la passkey scritta nel file, apre cassaforte e
+  // contenuto, verifica la Nascita; solo se tutto torna scrive il segno «nata» con il PDF: questo browser diventa la madre.
+  // Il nome nel gestore non sta nel file: si ricava il codice dal nome del file, se c'è (serve solo a mostrarlo).
+  var bEntra = document.getElementById('entraFile');
+  var entraIn = document.getElementById('entraFileIn');
+  bEntra.addEventListener('click', async function () {
+    try {
+      var stato = await leggi(CHIAVE);
+      if (stato) { scrivi('Ingresso rifiutato: in memoria c\'è già il segno «' + stato.segno + '».'); bEntra.disabled = true; return; }
+    } catch (e) { problema(e, 'memoria'); return; }
+    entraIn.click();
+  });
+  entraIn.addEventListener('change', async function () {
+    var file = entraIn.files && entraIn.files[0];
+    entraIn.value = '';
+    if (!file) { scrivi('Ingresso: nessun file scelto.'); return; }
+    bEntra.disabled = true;
+    try {
+      var prima = await leggi(CHIAVE);
+      if (prima) { scrivi('Ingresso rifiutato: in memoria c\'è già il segno «' + prima.segno + '».'); return; }
+      var b = forseAlterato(new Uint8Array(await file.arrayBuffer()));
+      scrivi('Ingresso: caricato «' + file.name + '», ' + b.length + ' byte.');
+      var f;
+      try { f = await leggiFileScatola(b); }
+      catch (e) { throw errore('NonFileScatola', e.message); }
+      scrivi('Ingresso: è un file della scatola nella forma del notaio (passkey ' + f.passkey + '). Chiedo la passkey.');
+      msg.textContent = 'Conferma con la passkey per entrare nella scatola…'; msg.className = 'attesa';
+      var r = await riapriDa(f, 'dal file «' + file.name + '», su memoria vuota');
+      var cod = (/([A-Z]{3}-\d{3})/.exec(file.name) || [])[1] || '';
+      var nata = { segno: 'nata', scatola: b, nome: cod ? 'Tessel ' + cod : 'scatola entrata da un file', utente: r.utente, memoria: 'a mano', entrata: 'file', file: file.name };
+      var ancora = await leggi(CHIAVE);
+      if (ancora) throw errore('RiletturaDiversa', 'mentre si entrava è comparso in memoria il segno «' + ancora.segno + '»');
+      await scriviERileggi(CHIAVE, nata);
+      scrivi('Ingresso riuscito: segno «nata» scritto e riletto, con il PDF indicato (' + b.length + ' byte)' + (r.utente ? ' e l\'identificativo dell\'utente dato dalla passkey' : ', senza identificativo dell\'utente (la passkey non l\'ha dato)') + '. Questo browser ora è la madre.');
+      await mostraNata(nata);
+      msg.textContent = 'Sei entrato nella scatola dal file: la passkey, la cassaforte e la Nascita tornano. Questo browser ora tiene la scatola.';
+      msg.className = 'ok';
+    } catch (e) {
+      // Le risposte della passkey (annullata, assente, scaduta) sono della conferma, non della cartella.
+      if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError' || e.name === 'InvalidStateError')) {
+        scrivi('ERRORE [ingresso-passkey] ' + e.name + ': ' + e.message);
+        msg.textContent = 'La passkey non ha risposto: hai annullato, oppure su questo dispositivo non c\'è la passkey di questa scatola. Riprova con «Entra da un file della scatola».';
+        msg.className = 'no';
+      } else mostraErroreRiapertura(e);
+      try { if (!(await leggi(CHIAVE))) bEntra.disabled = false; } catch (x) {}
+    }
   });
 
   apertura().catch(function (e) { problema(e, 'memoria'); });
