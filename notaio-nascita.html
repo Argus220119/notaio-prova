@@ -24,7 +24,7 @@
 </head>
 <body>
   <h1>Notaio · nascita</h1>
-  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine con il file della scatola come PDF protetto; l'ingresso da un file della scatola su una memoria vuota (prova). Versione 12.5.</p>
+  <p class="sotto">Costruzione della nascita: la pagina, la memoria del browser, i messaggi, la cartella, la prova a mano, la preparazione, la passkey, la prova della PRF, le chiavi e la cassaforte, la Nascita firmata, la frase segreta, il foglio e la sua verifica, la Fine con il file della scatola come PDF protetto; l'ingresso da un file della scatola su una memoria vuota (prova). Versione 12.5.1.</p>
 
   <div id="stato" class="attesa" data-testid="stato">Leggo la memoria…</div>
 
@@ -3235,11 +3235,9 @@
   // Il nome nel gestore non sta nel file: si ricava il codice dal nome del file, se c'è (serve solo a mostrarlo).
   var bEntra = document.getElementById('entraFile');
   var entraIn = document.getElementById('entraFileIn');
-  bEntra.addEventListener('click', async function () {
-    try {
-      var stato = await leggi(CHIAVE);
-      if (stato) { scrivi('Ingresso rifiutato: in memoria c\'è già il segno «' + stato.segno + '».'); bEntra.disabled = true; return; }
-    } catch (e) { problema(e, 'memoria'); return; }
+  // Il selettore si apre subito, nello stesso tocco: Safari non lo apre dopo un'attesa (la memoria si controlla alla scelta).
+  bEntra.addEventListener('click', function () {
+    scrivi('Ingresso: apro il selettore dei file.');
     entraIn.click();
   });
   entraIn.addEventListener('change', async function () {
