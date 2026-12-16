@@ -28,13 +28,13 @@
 </head>
 <body>
 <h1>Lettore della scatola</h1>
-<p class="sotto">Versione 1.1 · apre la scatola con il suo file e il suo foglio, senza passkey, senza rete e senza nessun sito. Legge soltanto: non scrive niente, non manda niente, non ricorda niente.</p>
+<p class="sotto">Versione 1.2 · apre la scatola con il suo file e il suo foglio, senza passkey, senza rete e senza nessun sito. Legge soltanto: non scrive niente, non manda niente, non ricorda niente.</p>
 
 <div id="stato" class="attesa" data-testid="stato">Comincia dal file della scatola.</div>
 
 <div class="riquadro">
   <h2>1 · Il file della scatola</h2>
-  <p class="aiuto">Si chiama «Tessel-scatola-… - non modificare.pdf» e sta nella cartella «Tessel», dentro il cassetto «scatola-…», nel posto che hai scelto alla nascita (il telefono, il computer o un servizio in cloud).</p>
+  <p class="aiuto">È il backup della scatola: si chiama «XXX-000 backup - non modificare.pdf», dove XXX-000 è il codice della tua scatola. Sta nel cassetto «Tessel-XXX-000», nella cartella dei backup che hai scelto (nel telefono, nel computer o in un servizio in cloud); se l'hai consegnato con la condivisione, è dove l'hai salvato.</p>
   <input type="file" id="filePdf" data-testid="file-pdf">
   <div class="esito" id="esitoPdf" data-testid="esito-pdf"></div>
 </div>
@@ -62,7 +62,8 @@
 
 <details class="riquadro">
   <summary>Registro (per le prove)</summary>
-  <button id="copiaReg" class="secondario">Copia il registro</button>
+  <button id="copiaReg" class="secondario" data-testid="copia-registro">Copia il registro</button>
+  <div class="esito" id="esitoCopia" data-testid="esito-copia"></div>
   <pre id="registro" data-testid="registro"></pre>
 </details>
 
@@ -3139,7 +3140,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 <script>
 (function () {
   'use strict';
-  var VERSIONE_LETTORE = '1.1';
+  var VERSIONE_LETTORE = '1.2';
 
   // ---------- Strumenti (gli stessi del notaio 12.4.1) ----------
   function errore(nome, dettaglio) { var e = new Error(dettaglio || nome); e.name = nome; return e; }
@@ -3474,7 +3475,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
   // ---------- I messaggi ----------
   var MESSAGGI = {
-    NonFileScatola: 'Questo non è il file della scatola, oppure è stato modificato. Scegli il PDF «Tessel-scatola-… - non modificare.pdf».',
+    NonFileScatola: 'Questo non è il file della scatola, oppure è stato modificato. Scegli il backup «XXX-000 backup - non modificare.pdf» (XXX-000 è il codice della tua scatola), nel cassetto «Tessel-XXX-000».',
     FoglioIlleggibile: 'Da questa immagine il foglio non si legge. Scegli il PNG del foglio salvato alla nascita, oppure una foto più nitida con il QR intero.',
     QrDiverso: 'Il QR e i dati scritti nel file del foglio non dicono le stesse cose: il foglio è stato alterato. Se ne hai un\'altra copia, usa quella.',
     FoglioNonIntegro: 'Il foglio non è integro: la sua firma non torna. Se ne hai un\'altra copia, usa quella.',
@@ -3605,14 +3606,41 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var blob = new Blob([JSON.stringify(fuori, null, 2)], { type: 'application/json' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'Tessel-scatola-' + (aperta.codice || 'scatola') + ' - in chiaro.json';
+    a.download = (aperta.codice ? aperta.codice + ' in chiaro.json' : 'scatola in chiaro.json');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
     scrivi('Esportazione in chiaro avviata: «' + a.download + '».');
   });
   document.getElementById('dimentica').addEventListener('click', function () { location.reload(); });
-  document.getElementById('copiaReg').addEventListener('click', function () {
-    try { navigator.clipboard.writeText(regEl.textContent); } catch (e) {}
+  // 1.2: «Copia il registro» dice che cosa è successo. Se la copia non riesce (sull'OPPO, aperto come file, restava muto),
+  // seleziona il testo del registro perché lo si copi a mano. Dice «copiato» solo quando il browser lo conferma.
+  var esitoCopia = document.getElementById('esitoCopia');
+  function selezionaRegistro() {
+    var d = regEl.closest('details'); if (d) d.open = true;
+    var r = document.createRange(); r.selectNodeContents(regEl);
+    var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  }
+  function copiaVecchiaVia() {
+    selezionaRegistro();
+    try { return document.execCommand('copy'); } catch (e) { return false; }
+  }
+  document.getElementById('copiaReg').addEventListener('click', async function () {
+    var testo = regEl.textContent, come = '';
+    try {
+      if (!(navigator.clipboard && navigator.clipboard.writeText)) throw new Error('appunti non disponibili');
+      await navigator.clipboard.writeText(testo);
+      come = 'appunti';
+    } catch (e) {
+      if (copiaVecchiaVia()) come = 'selezione';
+      else {
+        selezionaRegistro();
+        esitoCopia.textContent = 'Non riesco a copiarlo da solo: il registro qui sotto è selezionato. Sul telefono tieni premuto sul testo e scegli «Copia»; sul computer premi Ctrl+C.';
+        esitoCopia.className = 'esito no';
+        return;
+      }
+    }
+    esitoCopia.textContent = 'Registro copiato (' + testo.split('\n').length + ' righe): incollalo nel messaggio.';
+    esitoCopia.className = 'esito ok';
   });
   aggiorna();
 })();
